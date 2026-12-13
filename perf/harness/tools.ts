@@ -109,7 +109,7 @@ const ALERT = `{ const a = q('#tool-body [role=alert]'); if (a) return 'error:' 
 
 /** Ready when the signature changed and nothing says it's still working. */
 function changedDone(busy = "Converting…|Formatting…|Parsing…|Working…|Loading…|Checking…", withAlert = true): string {
-  return `${withAlert ? ALERT : ""} if (busy() || qa('#tool-body span, #tool-body p').some(s => s.childElementCount === 0 && /^(${busy})$/.test(s.textContent || ''))) return false; return changed();`;
+  return `${withAlert ? ALERT : ""} if (busy() || qa('#tool-body span, #tool-body p').some(s => s.childElementCount === 0 && /^(?:● )?(${busy})$/.test(s.textContent || ''))) return false; return changed();`;
 }
 
 const sigOf = (selector: string, n = 300) => `return head(q(${esc(selector)}), ${n});`;

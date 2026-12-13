@@ -133,8 +133,12 @@ export function useWorkerTask<I, O>({ input, size, compute, createWorker, syncMa
   const pending = !sync && asyncResult?.input !== input;
   const current = sync ? (syncResult?.output ?? undefined) : asyncResult?.output;
   // While a worker job runs, keep showing the last result — including one the
-  // synchronous path produced — instead of an empty output.
-  const output = pending && current === undefined ? carry : current;
+  // synchronous path produced — instead of an empty output. `carry` is set by
+  // the effect above, one render late: on the first render of a worker job,
+  // the last result comes straight from the ref, or the output would flash
+  // empty (stats at 0) for a frame.
+  // eslint-disable-next-line react-hooks/refs
+  const output = pending && current === undefined ? (carry ?? lastShown.current) : current;
   useEffect(() => {
     if (output !== undefined) lastShown.current = output;
   }, [output]);
