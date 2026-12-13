@@ -432,6 +432,20 @@ export const TOOLS: ToolConfig[] = [
     signature: `return qa('#tool-body span').filter(s => s.childElementCount === 0 && /differences?|identical/i.test(s.textContent || '')).map(s => s.textContent).join('|');`,
   },
   {
+    slug: "svg-viewer",
+    name: "SVG viewer",
+    cls: "A",
+    top: 5 * MB,
+    testInput: "Illustration (paths, circles, rects)",
+    ladder: ladder(5 * MB, (s) => [text(`svg-${s}`, () => g.svgDoc(s), "drawing.svg")], [1 * KB, 100 * KB, 1 * MB, 5 * MB]),
+    hard: [hard("one-path-1mb", "One 1 MB path", 1 * MB, [text("svg-onepath-1mb", () => g.svgOnePath(1 * MB))])],
+    input: ([i]) => ({ kind: "cm", selector: cmSel("SVG code"), payload: i }),
+    ready: cmSel("SVG code"),
+    // Done when the linked preview has drawn the new SVG.
+    done: `const f = q('#tool-body iframe'); if (!f || !changed()) return false; const d = f.contentDocument; return !!(d && d.readyState === 'complete' && d.querySelector('svg'));`,
+    signature: `const f = q('#tool-body iframe'); return f ? String((f.getAttribute('srcdoc') || '').length) : '';`,
+  },
+  {
     slug: "markdown-preview",
     name: "Markdown preview",
     cls: "A",

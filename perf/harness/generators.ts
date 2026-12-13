@@ -553,3 +553,32 @@ export async function pdfOfSize(bytes: number): Promise<Uint8Array> {
   }
   return doc.save({ useObjectStreams: true });
 }
+
+/** An SVG drawing: many paths, circles and rects with colours, like an illustration export. */
+export function svgDoc(size: number): string {
+  const r = prng(31);
+  const hue = () => `#${Math.floor(r() * 0xffffff).toString(16).padStart(6, "0")}`;
+  const n = () => (r() * 1000).toFixed(2);
+  return fill(
+    size,
+    (i) => {
+      if (i % 3 === 0) {
+        let d = `M${n()} ${n()}`;
+        for (let k = 0; k < 8; k++) d += ` C${n()} ${n()} ${n()} ${n()} ${n()} ${n()}`;
+        return `  <path d="${d}Z" fill="${hue()}" stroke="${hue()}" stroke-width="1.5"/>`;
+      }
+      if (i % 3 === 1) return `  <circle cx="${n()}" cy="${n()}" r="${(r() * 40).toFixed(2)}" fill="${hue()}"/>`;
+      return `  <rect x="${n()}" y="${n()}" width="${(r() * 80).toFixed(2)}" height="${(r() * 80).toFixed(2)}" rx="4" fill="${hue()}"/>`;
+    },
+    "\n",
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">\n  <title>${MARKER}</title>\n`,
+    "\n</svg>\n",
+  );
+}
+
+/** One path whose `d` is about `size` bytes (a traced bitmap). */
+export function svgOnePath(size: number): string {
+  const r = prng(32);
+  const n = () => (r() * 1000).toFixed(3);
+  return fill(size, () => `L${n()} ${n()}`, " ", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><title>${MARKER}</title><path fill="none" stroke="#000" d="M0 0 `, `"/></svg>\n`);
+}
