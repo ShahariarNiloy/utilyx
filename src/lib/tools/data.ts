@@ -1961,6 +1961,20 @@ export const TOOLS: Tool[] = [
     isNew: true,
   },
   {
+    slug: "svg-viewer",
+    name: "SVG viewer",
+    description:
+      "View and edit SVG, then optimize it, export PNG, data URI or a React component.",
+    category: "Image",
+    tier: "free",
+    icon: "image",
+    tags: ["svg", "viewer", "editor", "preview", "optimize", "svgo", "png", "data uri", "react", "jsx", "icon"],
+    isNew: true,
+    showcase: true,
+  },
+  // The SVG viewer opened on one tab: SEO variants of one tool (like
+  // px-to-rem), so not showcased or counted; the viewer links to them.
+  {
     slug: "svg-optimizer",
     name: "SVG optimizer",
     description:
@@ -1968,7 +1982,8 @@ export const TOOLS: Tool[] = [
     category: "Image",
     tier: "free",
     icon: "minimize-2",
-    tags: ["svg", "optimize", "svgo"],
+    tags: ["svg", "optimize", "svgo", "minify", "compress svg"],
+    isNew: true,
   },
   {
     slug: "svg-to-png",
@@ -1978,18 +1993,18 @@ export const TOOLS: Tool[] = [
     category: "Image",
     tier: "free",
     icon: "arrow-right-left",
-    tags: ["svg", "png", "convert", "raster"],
-    wasm: true,
+    tags: ["svg", "png", "convert", "raster", "export"],
+    isNew: true,
   },
   {
     slug: "svg-to-react",
     name: "SVG to React component",
     description:
-      "Convert SVG markup into a typed, prop-driven React component.",
-    category: "React",
+      "Convert SVG markup into a typed React, React Native or JSX component.",
+    category: "Image",
     tier: "free",
     icon: "code-2",
-    tags: ["svg", "react", "component", "icon"],
+    tags: ["svg", "react", "component", "icon", "jsx", "react native"],
     isNew: true,
   },
   {

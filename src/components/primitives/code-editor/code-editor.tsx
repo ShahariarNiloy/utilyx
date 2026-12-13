@@ -99,6 +99,7 @@ const baseTheme = EditorView.theme(
     ".cm-lineNumbers .cm-gutterElement": { padding: "0 12px 0 8px", minWidth: "32px" },
     ".cm-gutterElement.cm-err-line": { color: "var(--color-error)", fontWeight: "600" },
     ".cm-err-line-bg": { backgroundColor: "color-mix(in srgb, var(--color-error) 14%, transparent)" },
+    ".cm-mark-line": { backgroundColor: "color-mix(in srgb, var(--color-clay-light) 13%, transparent)" },
     ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "transparent" },
     ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--color-text)" },
     "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
@@ -148,6 +149,40 @@ const errorGutterMarks = gutterLineClass.compute([errorLinesField, "doc"], (stat
 const errorLineTint = EditorView.decorations.compute([errorLinesField, "doc"], (state) => {
   const b = new RangeSetBuilder<Decoration>();
   for (const from of errorLineStarts(state, state.field(errorLinesField))) b.add(from, from, errLineDeco);
+  return b.finish();
+});
+
+// ── Marked range: a tint on the lines of one range (a linked preview's hover) ──
+
+type MarkRange = { from: number; to: number };
+const markLineDeco = Decoration.line({ class: "cm-mark-line" });
+const setMark = StateEffect.define<MarkRange | null>();
+const markField = StateField.define<MarkRange | null>({
+  create: () => null,
+  update(v, tr) {
+    for (const e of tr.effects) if (e.is(setMark)) return e.value;
+    // Offsets go stale with any edit: drop the mark rather than tint the wrong lines.
+    return tr.docChanged ? null : v;
+  },
+});
+/** The lines a range covers, capped so a huge element can't build thousands of decorations. */
+function markLines(state: EditorState, m: MarkRange): [number, number] {
+  const len = state.doc.length;
+  const from = Math.min(Math.max(0, m.from), len);
+  const to = Math.min(Math.max(from, m.to), len);
+  const first = state.doc.lineAt(from).number;
+  const last = state.doc.lineAt(Math.max(from, to - 1)).number;
+  return [first, Math.min(last, first + 400)];
+}
+const markTint = EditorView.decorations.compute([markField, "doc"], (state) => {
+  const m = state.field(markField);
+  if (!m) return Decoration.none;
+  const b = new RangeSetBuilder<Decoration>();
+  const [first, last] = markLines(state, m);
+  for (let n = first; n <= last; n++) {
+    const from = state.doc.line(n).from;
+    b.add(from, from, markLineDeco);
+  }
   return b.finish();
 });
 
@@ -224,6 +259,7 @@ export default function CodeEditor({
   onDropFile,
   placeholder = "",
   errorLines,
+  mark,
   jumpTo,
   onJumped,
   search,
@@ -352,6 +388,8 @@ export default function CodeEditor({
     const extensions: Extension[] = [
       lineNumbers ? [lineNumbersExt(), errorGutterMarks] : errorLineTint,
       errorLinesField,
+      markField,
+      markTint,
       searchField,
       searchHighlighter,
       langC.current.of(langContent(null)),
@@ -530,6 +568,21 @@ export default function CodeEditor({
   useEffect(() => {
     viewRef.current?.dispatch({ effects: setSearch.of(search?.trim() ?? "") });
   }, [search, readOnly, lineNumbers]);
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    if (!mark) {
+      view.dispatch({ effects: setMark.of(null) });
+      return;
+    }
+    const len = view.state.doc.length;
+    const from = Math.min(Math.max(0, mark.from), len);
+    const to = Math.min(Math.max(from, mark.to), len);
+    const effects: StateEffect<unknown>[] = [setMark.of({ from, to })];
+    if (mark.scroll) effects.push(EditorView.scrollIntoView(from, { y: "nearest", yMargin: 48 }));
+    // The cursor (head) at the start, so it reads as inside the marked element, not after it.
+    view.dispatch({ effects, ...(mark.select ? { selection: EditorSelection.range(to, from) } : {}) });
+  }, [mark, readOnly, lineNumbers]);
 
   // Jump on mount (if requested) and whenever the nonce changes.
   useEffect(() => {

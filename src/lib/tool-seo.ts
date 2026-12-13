@@ -61,6 +61,7 @@ import { seoData as compressPdf } from "@/components/tools/compress-pdf/content"
 import { seoData as imageToPdf } from "@/components/tools/image-to-pdf/content";
 import { seoData as pdfToImage } from "@/components/tools/pdf-to-image/content";
 import { seoData as jsonDiff } from "@/components/tools/json-diff/content";
+import { SVG_SEO } from "@/components/tools/svg-viewer/content";
 import {
   getSeoData as cssUnitAliasSeo,
   seoData as cssUnitConverter,
@@ -122,6 +123,8 @@ const TOOL_SEO: Record<string, ToolSeoData> = {
   // The image converter hub and its twelve pair pages share one tool, each with its own copy.
   ...IMAGE_CONVERTER_SEO,
   "json-diff": jsonDiff,
+  // The SVG viewer and its three tab pages share one tool, each with its own copy.
+  ...SVG_SEO,
   "css-unit-converter": cssUnitConverter,
   // The px/rem/em/pt alias routes share the converter, each with its own copy.
   ...Object.fromEntries(

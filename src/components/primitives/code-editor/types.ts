@@ -43,6 +43,13 @@ export interface CodeEditorProps {
   placeholder?: string;
   /** Empty-state text for read-only mode. */
   emptyText?: string;
+  /**
+   * A range of the document (character offsets) to tint, line by line: for
+   * example the element under the pointer in a linked preview. `scroll`
+   * brings it into view; `select` also selects it (without taking focus).
+   * Cleared by any edit.
+   */
+  mark?: { from: number; to: number; scroll?: boolean; select?: boolean } | null;
   /** 1-based lines with problems — gutter numbers turn red (or the line is tinted when there's no gutter). */
   errorLines?: readonly number[];
   /**

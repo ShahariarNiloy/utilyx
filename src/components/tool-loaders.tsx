@@ -22,6 +22,8 @@ const curl = dynamic(() => import("@/components/tools/curl-converter").then((m) 
 // The image converter hub and its format-pair pages share one component.
 const imageConverter = dynamic(() => import("@/components/tools/image-converter").then((m) => m.ImageConverter));
 const cssUnit = dynamic(() => import("@/components/tools/css-unit-converter").then((m) => m.CssUnitConverter));
+// The SVG viewer and its optimizer / PNG / React pages share one component.
+const svgViewer = dynamic(() => import("@/components/tools/svg-viewer").then((m) => m.SvgViewer));
 
 const LOADERS: Record<LiveSlug, ToolComponent> = {
   "json-diff": dynamic(() => import("@/components/tools/json-diff").then((m) => m.JsonDiff)),
@@ -51,6 +53,10 @@ const LOADERS: Record<LiveSlug, ToolComponent> = {
   "em-to-px-converter": cssUnit,
   "px-to-pt-converter": cssUnit,
   "pt-to-px-converter": cssUnit,
+  "svg-viewer": svgViewer,
+  "svg-optimizer": svgViewer,
+  "svg-to-png": svgViewer,
+  "svg-to-react": svgViewer,
   "diff-checker": dynamic(() => import("@/components/tools/diff-checker").then((m) => m.DiffChecker)),
   "timestamp-converter": dynamic(() => import("@/components/tools/timestamp-converter").then((m) => m.TimestampConverter)),
   "image-compressor": dynamic(() => import("@/components/tools/image-compressor").then((m) => m.ImageCompressor)),

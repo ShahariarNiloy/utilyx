@@ -67,6 +67,14 @@ export const META_DESCRIPTIONS: Record<string, string> = {
     "Convert JPG, PNG, WebP and iPhone HEIC images to one PDF in your browser. Reorder, rotate, A4 or Letter, no watermark, no upload. Free.",
   "pdf-to-image":
     "Convert PDF pages to PNG, JPG or WebP at 72, 150 or 300 DPI, with transparent backgrounds and ZIP download. Runs in your browser, no upload.",
+  "svg-viewer":
+    "View and edit SVG code with a live preview, zoom and backgrounds, then optimize it with SVGO or export PNG, data URI or a React component. No upload.",
+  "svg-optimizer":
+    "Optimize SVG files with SVGO in your browser: remove metadata, round decimals and see the size before and after. Free, no upload, no sign-up.",
+  "svg-to-png":
+    "Convert SVG to PNG in your browser at 1× to 4× or an exact width, on a transparent, white or black background. Up to 8192 px. Free, no upload.",
+  "svg-to-react":
+    "Convert SVG to a typed React component, a React Native (react-native-svg) component or JSX, with currentColor and camelCase attributes. No upload.",
   "image-converter":
     "Convert images between JPG, PNG, WebP and AVIF, and turn iPhone HEIC photos into JPG or PNG. Batch convert with real file sizes, in your browser. No upload.",
   "png-to-jpg":
