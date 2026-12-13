@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Globe, Loader2, AlertCircle } from "lucide-react";
+import { Globe, Loader2, AlertCircle, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -12,6 +12,22 @@ import {
 } from "@/components/primitives/dialog";
 import { Button } from "@/components/primitives/button";
 
+/** Why a load failed, in words, and whether opening the URL in a tab can get the JSON. */
+interface LoadError {
+  text: string;
+  /** The URL to offer in a new tab (the browser can show what a page can't read). */
+  openUrl?: string;
+}
+
+/** A failed response: what its status means for the person loading it. */
+function statusError(status: number, statusText: string, url: string): LoadError {
+  const code = `${status}${statusText ? ` ${statusText}` : ""}`;
+  if (status === 401 || status === 403)
+    return { text: `The server refused the request (${code}). It needs a sign-in or a token, which this dialog can't send. Open it in a tab where you're signed in, then copy the JSON and paste it here.`, openUrl: url };
+  if (status === 404) return { text: `Nothing at that address (${code}). Check the URL.` };
+  return { text: `The server answered with an error (${code}).`, openUrl: url };
+}
+
 interface FetchUrlDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -21,7 +37,7 @@ interface FetchUrlDialogProps {
 export function FetchUrlDialog({ open, onOpenChange, onLoaded }: FetchUrlDialogProps) {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LoadError | null>(null);
 
   const handleFetch = async () => {
     const trimmed = url.trim();
@@ -30,18 +46,33 @@ export function FetchUrlDialog({ open, onOpenChange, onLoaded }: FetchUrlDialogP
     try {
       parsed = new URL(trimmed);
     } catch {
-      setError("Enter a valid http(s) URL");
+      setError({ text: "Enter a valid http(s) URL" });
       return;
     }
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      setError("Only http and https URLs are supported");
+      setError({ text: "Only http and https URLs are supported" });
       return;
     }
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch(trimmed, { headers: { Accept: "application/json" } });
-      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      let res: Response;
+      try {
+        res = await fetch(trimmed, { headers: { Accept: "application/json" } });
+      } catch {
+        // The browser gives no detail here on purpose. Almost always the site
+        // doesn't allow other pages to read it (CORS); otherwise it's
+        // unreachable (offline, VPN-only, a typo in the host).
+        setError({
+          text: "Your browser blocked this. The site doesn't let other pages read its data (CORS), or it can't be reached from here. Open it in a new tab, then copy the JSON and paste it here.",
+          openUrl: parsed.href,
+        });
+        return;
+      }
+      if (!res.ok) {
+        setError(statusError(res.status, res.statusText, parsed.href));
+        return;
+      }
       const text = await res.text();
       const name = parsed.pathname.split("/").pop() || parsed.hostname;
       onLoaded(text, name);
@@ -49,11 +80,7 @@ export function FetchUrlDialog({ open, onOpenChange, onLoaded }: FetchUrlDialogP
       setUrl("");
       toast.success(`Loaded ${name}`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Fetch failed";
-      const friendly = /failed to fetch/i.test(msg)
-        ? "Fetch failed — likely a CORS or network error"
-        : msg;
-      setError(friendly);
+      setError({ text: err instanceof Error ? err.message : "Couldn't read the response." });
     } finally {
       setLoading(false);
     }
@@ -68,8 +95,9 @@ export function FetchUrlDialog({ open, onOpenChange, onLoaded }: FetchUrlDialogP
             Fetch JSON from URL
           </DialogTitle>
           <DialogDescription>
-            Pull JSON from any public endpoint. Request runs locally — nothing
-            is proxied through a server.
+            Load JSON from an address that allows other sites to read it. The
+            request goes straight from your browser — nothing is proxied
+            through a server.
           </DialogDescription>
         </DialogHeader>
 
@@ -88,9 +116,19 @@ export function FetchUrlDialog({ open, onOpenChange, onLoaded }: FetchUrlDialogP
           />
 
           {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
-              <AlertCircle size={14} className="mt-0.5 shrink-0" />
-              <span>{error}</span>
+            <div role="alert" className="flex flex-col items-start gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
+              <span className="flex items-start gap-2">
+                <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                <span>{error.text}</span>
+              </span>
+              {error.openUrl && (
+                <Button asChild variant="secondary" size="sm" className="ml-[22px]">
+                  <a href={error.openUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink size={14} aria-hidden />
+                    Open in new tab
+                  </a>
+                </Button>
+              )}
             </div>
           )}
 
