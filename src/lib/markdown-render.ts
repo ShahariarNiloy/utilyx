@@ -13,6 +13,7 @@ import { CHANGELOG } from "./changelog";
 import {
   IMPLEMENTED_TOOL_SLUGS,
   DISTINCT_LIVE_TOOL_COUNT,
+  LIVE_CATEGORIES,
 } from "./implemented-tools";
 import {
   SITE_DOMAIN,
@@ -169,7 +170,7 @@ export function renderHomeMarkdown(): string {
   lines.push("## What's here");
   lines.push("");
   lines.push(
-    `- ${DISTINCT_LIVE_TOOL_COUNT} working developer utilities across categories: ${CATEGORIES.join(", ")}.`,
+    `- ${DISTINCT_LIVE_TOOL_COUNT} working developer utilities across ${LIVE_CATEGORIES.length} categories: ${LIVE_CATEGORIES.join(", ")}.`,
   );
   lines.push("- Per-tool documentation with intro, use cases, FAQ.");
   lines.push(

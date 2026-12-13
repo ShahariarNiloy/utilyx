@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
-import { CATEGORIES, SHOWCASE_TOOLS, TOOLS } from "@/lib/tools-registry";
-import { IMPLEMENTED_TOOL_SLUGS } from "@/lib/implemented-tools";
+import { TOOLS } from "@/lib/tools-registry";
+import { IMPLEMENTED_TOOL_SLUGS, LIVE_CATEGORIES } from "@/lib/implemented-tools";
 import { POSTS, postHref } from "@/lib/blog";
 
 /**
@@ -37,9 +37,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/benchmarks`, priority: 0.4, changeFrequency: "weekly" },
     { url: `${SITE_URL}/faq`, priority: 0.5, changeFrequency: "monthly" },
     { url: `${SITE_URL}/request`, priority: 0.4, changeFrequency: "monthly" },
-    // Category landings (only categories that have catalogue tools).
+    // Category landings (only categories with a live tool).
     { url: `${SITE_URL}/tools/category`, priority: 0.6, changeFrequency: "weekly" },
-    ...CATEGORIES.filter((c) => SHOWCASE_TOOLS.some((t) => t.category === c)).map((c) => ({
+    ...LIVE_CATEGORIES.map((c) => ({
       url: `${SITE_URL}/tools/category/${c.toLowerCase().replace(/\./g, "-")}`,
       priority: 0.6,
       changeFrequency: "weekly" as const,

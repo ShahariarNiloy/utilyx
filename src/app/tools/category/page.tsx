@@ -3,8 +3,8 @@ import { CollectionJsonLd } from "@/components/shared/tool-jsonld";
 import {
   buildCategoryView,
   categoryHref,
-  NON_EMPTY_CATEGORIES,
 } from "@/components/site/category/category-data";
+import { LIVE_CATEGORIES } from "@/lib/implemented-tools";
 import { Header } from "@/components/layout/header";
 import { HomeFooter } from "@/components/layout/home-footer";
 import { CategoriesIndex } from "@/components/site/category/categories-index";
@@ -52,7 +52,7 @@ export default function CategoriesRoute() {
         name="Browse by category"
         path="/tools/category"
         description={description}
-        items={NON_EMPTY_CATEGORIES.map((c) => ({
+        items={LIVE_CATEGORIES.map((c) => ({
           name: buildCategoryView(c).title,
           path: categoryHref(c),
         }))}

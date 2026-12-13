@@ -8,6 +8,7 @@ import { openShortcutsSheet } from "@/components/shared/shortcuts-overlay";
 import { cn } from "@/lib/cn";
 import { isMac, useShortcut } from "@/lib/keyboard";
 import { SHOWCASE_TOOLS, type Tool } from "@/lib/tools-registry";
+import { DISTINCT_LIVE_TOOL_COUNT } from "@/lib/implemented-tools";
 import { LIVE_SLUGS } from "@/lib/tools/live";
 import { CATEGORY_TINT, TOOL_PRESENTATION, type Tint } from "@/lib/tools/presentation";
 import { useIsMobile } from "@/lib/use-is-mobile";
@@ -232,7 +233,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             onKeyDown={onKey}
             autoComplete="off"
             spellCheck={false}
-            placeholder={`Search ${SHOWCASE_TOOLS.length} tools, or type > for actions`}
+            placeholder={`Search ${DISTINCT_LIVE_TOOL_COUNT} tools, or type > for actions`}
             className="min-h-[30px] min-w-0 grow border-0 bg-transparent text-lg text-text outline-none placeholder:text-placeholder"
           />
           {isMobile ? (

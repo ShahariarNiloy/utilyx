@@ -2,7 +2,8 @@
 
 import { Search, X } from "lucide-react";
 import Link from "next/link";
-import { CATEGORIES, SHOWCASE_TOOLS } from "@/lib/tools-registry";
+import { SHOWCASE_TOOLS } from "@/lib/tools-registry";
+import { DISTINCT_LIVE_TOOL_COUNT, IMPLEMENTED_TOOL_SLUGS, LIVE_CATEGORIES } from "@/lib/implemented-tools";
 import { CATEGORY_TINT, type Tint } from "@/lib/tools/presentation";
 import { Dialog, DialogClose, DialogSheetContent, DialogTitle } from "@/components/primitives/dialog";
 import { BrandMark } from "./brand/brand-mark";
@@ -15,15 +16,15 @@ const TINT_BG: Record<Tint, string> = {
   rose: "bg-cat-rose",
 };
 
-const CATS = CATEGORIES.map((c) => ({
+const CATS = LIVE_CATEGORIES.map((c) => ({
   name: c,
-  n: SHOWCASE_TOOLS.filter((t) => t.category === c).length,
+  n: SHOWCASE_TOOLS.filter((t) => t.category === c && IMPLEMENTED_TOOL_SLUGS.has(t.slug)).length,
   tint: CATEGORY_TINT[c],
   href: `/tools/category/${c.toLowerCase().replace(/\./g, "-")}`,
-})).filter((c) => c.n > 0);
+}));
 
 // The header's links (nav-links.ts), in the same order; Tools shows its count.
-const LINKS = NAV_LINKS.map((l) => ({ ...l, meta: l.href === "/tools" ? String(SHOWCASE_TOOLS.length) : "" }));
+const LINKS = NAV_LINKS.map((l) => ({ ...l, meta: l.href === "/tools" ? String(DISTINCT_LIVE_TOOL_COUNT) : "" }));
 
 interface MobileMenuProps {
   open: boolean;
@@ -64,7 +65,7 @@ export function MobileMenu({ open, onOpenChange, onSearch }: MobileMenuProps) {
               className="flex min-h-[52px] items-center gap-2.5 rounded-xl border border-white/10 bg-[#161615] px-3.5 text-left text-[15px] text-text-faint"
             >
               <Search size={18} aria-hidden />
-              Search {SHOWCASE_TOOLS.length} tools
+              Search {DISTINCT_LIVE_TOOL_COUNT} tools
             </button>
 
             <nav aria-label="Main" className="flex flex-col">

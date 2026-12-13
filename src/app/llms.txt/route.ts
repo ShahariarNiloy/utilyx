@@ -1,5 +1,5 @@
 import { TOOLS } from "@/lib/tools-registry";
-import { IMPLEMENTED_TOOL_SLUGS } from "@/lib/implemented-tools";
+import { DISTINCT_LIVE_TOOL_COUNT, IMPLEMENTED_TOOL_SLUGS, LIVE_CATEGORY_COUNT } from "@/lib/implemented-tools";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 /**
@@ -35,7 +35,9 @@ export function GET(): Response {
     "",
     `- Canonical origin: ${SITE_URL}`,
     `- Tool catalogue: ${SITE_URL}/tools`,
-    `- Live tools: ${live.length}`,
+    // The same counts as the site; the list below also has the unit and
+    // image-format pages, which are extra pages of one tool.
+    `- Live tools: ${DISTINCT_LIVE_TOOL_COUNT}, in ${LIVE_CATEGORY_COUNT} categories (${live.length} pages, counting the unit and image-format variants)`,
     "- Stack: Next.js 16, React 19, TypeScript, Tailwind v4",
     "- Privacy: all conversions are local; no payload data leaves the browser.",
     "",

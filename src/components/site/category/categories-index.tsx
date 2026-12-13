@@ -4,8 +4,8 @@ import { CategoriesBrowser, type BrowseCategory } from "./categories-browser";
 import {
   buildCategoryView,
   categoryHref,
-  NON_EMPTY_CATEGORIES,
 } from "./category-data";
+import { DISTINCT_LIVE_TOOL_COUNT, LIVE_CATEGORIES, LIVE_CATEGORY_COUNT } from "@/lib/implemented-tools";
 import { CATEGORY_DRAWING } from "./category-page";
 
 /** Board order ("Browse by category"); categories not listed follow after. */
@@ -60,7 +60,7 @@ function badgeFor(c: ToolCategory, live: number): BrowseCategory["badge"] {
  * island, and the drawings are passed in pre-rendered.
  */
 export function CategoriesIndex() {
-  const cats = [...NON_EMPTY_CATEGORIES].sort((a, b) => {
+  const cats = [...LIVE_CATEGORIES].sort((a, b) => {
     const ia = ORDER.indexOf(a);
     const ib = ORDER.indexOf(b);
     return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
@@ -84,7 +84,6 @@ export function CategoriesIndex() {
       badge: badgeFor(c, live),
     };
   });
-  const totalTools = categories.reduce((n, c) => n + c.tools.length, 0);
 
   const art = Object.fromEntries(
     cats.map((c) => {
@@ -100,7 +99,7 @@ export function CategoriesIndex() {
     >
       <header className="mb-10 flex max-w-[720px] flex-col items-start gap-3">
         <span className="inline-flex items-center rounded-full border border-clay-light/35 px-3 py-1 text-xs text-clay-cream">
-          {categories.length} categories · {totalTools} tools
+          {LIVE_CATEGORY_COUNT} categories · {DISTINCT_LIVE_TOOL_COUNT} tools
         </span>
         <h1 className="m-0 text-[36px] leading-[1.06] text-text sm:text-[clamp(40px,5vw,60px)]">
           Browse by category

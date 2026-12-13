@@ -1,5 +1,7 @@
 import { LIVE_SLUGS } from "./tools/live";
 import { TOOLS } from "./tools/data";
+import { CATEGORIES } from "./tools/queries";
+import type { ToolCategory } from "./tools/types";
 
 /**
  * Which registry tools are live. Components are NOT imported here: this
@@ -24,3 +26,13 @@ export const LIVE_TOOL_COUNT = IMPLEMENTED_TOOL_SLUGS.size;
 export const DISTINCT_LIVE_TOOL_COUNT = TOOLS.filter(
   (t) => t.showcase && IMPLEMENTED_TOOL_SLUGS.has(t.slug),
 ).length;
+
+/**
+ * Categories with at least one live tool, in sidebar order. The one source
+ * for every category list and count a reader sees: a category whose tools
+ * are all coming soon (or that has none) joins once one of them ships.
+ */
+export const LIVE_CATEGORIES: readonly ToolCategory[] = CATEGORIES.filter((c) =>
+  TOOLS.some((t) => t.category === c && t.showcase && IMPLEMENTED_TOOL_SLUGS.has(t.slug)),
+);
+export const LIVE_CATEGORY_COUNT = LIVE_CATEGORIES.length;

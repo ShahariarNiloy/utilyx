@@ -12,6 +12,7 @@ import {
   type ToolCategory,
 } from "@/lib/tools-registry";
 import { LIVE_SLUGS } from "@/lib/tools/live";
+import { LIVE_CATEGORIES } from "@/lib/implemented-tools";
 import { conversionLabel, IMAGE_CONVERSIONS } from "@/lib/tools/image-conversions";
 import {
   CATEGORY_GLYPH,
@@ -347,7 +348,11 @@ const LIVE = new Set(LIVE_SLUGS);
 const toolsIn = (cat: ToolCategory): Tool[] =>
   SHOWCASE_TOOLS.filter((t) => t.category === cat);
 
-/** Categories that have at least one showcase tool, in registry order. */
+/**
+ * Categories that have at least one showcase tool, in registry order: the
+ * category pages that exist. Lists and counts use LIVE_CATEGORIES instead,
+ * so a category whose tools are all coming soon has a page but isn't listed.
+ */
 export const NON_EMPTY_CATEGORIES: ToolCategory[] = CATEGORIES.filter(
   (c) => toolsIn(c).length > 0,
 );
@@ -402,10 +407,10 @@ export function buildCategoryView(cat: ToolCategory): CategoryView {
           t: t.name,
           d: TOOL_PRESENTATION[t.slug]?.tagline ?? t.description,
         })),
-    others: NON_EMPTY_CATEGORIES.filter((c) => c !== cat).map((c) => ({
+    others: LIVE_CATEGORIES.filter((c) => c !== cat).map((c) => ({
       name: c,
       href: categoryHref(c),
-      count: toolsIn(c).length,
+      count: toolsIn(c).filter((t) => LIVE.has(t.slug)).length,
       tint: CATEGORY_TINT[c],
     })),
   };

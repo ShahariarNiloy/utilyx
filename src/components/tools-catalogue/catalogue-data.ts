@@ -10,7 +10,7 @@
  * a derived glyph and its registry description.
  */
 
-import { IMPLEMENTED_TOOL_SLUGS } from "@/lib/implemented-tools";
+import { DISTINCT_LIVE_TOOL_COUNT, IMPLEMENTED_TOOL_SLUGS, LIVE_CATEGORIES } from "@/lib/implemented-tools";
 import { getToolBySlug, SHOWCASE_TOOLS, type Tool, type ToolCategory } from "@/lib/tools-registry";
 import { conversionLabel, IMAGE_CONVERSIONS } from "@/lib/tools/image-conversions";
 import { CATEGORY_TINT, type Tint } from "@/lib/tools/presentation";
@@ -84,8 +84,8 @@ export const JSON_SECTION: CatalogueSection = {
     .map(({ r }) => r),
 };
 
-/** Remaining categories with at least one catalogued tool, in mockup order. */
-const extraCats = [...new Set(SHOWCASE_TOOLS.map((t) => t.category))].filter(
+/** Remaining categories with a live tool, in mockup order. */
+const extraCats = LIVE_CATEGORIES.filter(
   (c) => c !== "JSON" && !PANEL_ORDER.includes(c),
 );
 /** The image converter's pair pages: not showcased (one tool), but listed as chips. */
@@ -99,9 +99,9 @@ const IMAGE_CONVERTS: CatalogueRow[] = IMAGE_CONVERSIONS.flatMap((c) => {
 export const OTHER_SECTIONS: CatalogueSection[] = [...PANEL_ORDER, ...extraCats]
   .map(sectionFor)
   .map((s) => (s.name === "Image" ? { ...s, converts: IMAGE_CONVERTS } : s))
-  .filter((s) => s.rows.length > 0);
+  .filter((s) => LIVE_CATEGORIES.includes(s.name));
 
-export const LIVE = SHOWCASE_TOOLS.filter((t) => IMPLEMENTED_TOOL_SLUGS.has(t.slug)).length;
+export const LIVE = DISTINCT_LIVE_TOOL_COUNT;
 
 export interface FeaturedCard {
   slug: string;

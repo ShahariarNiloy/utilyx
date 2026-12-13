@@ -7,8 +7,8 @@
  * link.
  */
 
-import { CATEGORIES, getToolBySlug, TOOLS, type ToolCategory } from "@/lib/tools-registry";
-import { IMPLEMENTED_TOOL_SLUGS } from "@/lib/implemented-tools";
+import { getToolBySlug, TOOLS, type ToolCategory } from "@/lib/tools-registry";
+import { IMPLEMENTED_TOOL_SLUGS, LIVE_CATEGORIES } from "@/lib/implemented-tools";
 
 function live(slug: string): string {
   if (!getToolBySlug(slug) || !IMPLEMENTED_TOOL_SLUGS.has(slug)) {
@@ -156,7 +156,7 @@ export interface DirectoryGroup {
 }
 
 /** Every live tool, grouped by category, biggest groups first. Alias pages (px-to-rem …) are left out. */
-export const DIRECTORY: readonly DirectoryGroup[] = CATEGORIES.map((category) => ({
+export const DIRECTORY: readonly DirectoryGroup[] = LIVE_CATEGORIES.map((category) => ({
   category,
   tools: TOOLS.filter((t) => t.category === category && t.showcase && IMPLEMENTED_TOOL_SLUGS.has(t.slug)).map((t) => ({ slug: t.slug, name: t.name })),
 }))
