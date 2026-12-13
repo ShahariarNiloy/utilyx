@@ -6,15 +6,14 @@ import {
 } from "@/lib/site";
 
 /**
- * Web App Manifest. Lets the browser treat the site like an installable
- * web app on Chrome / Safari / Edge with the right name + icons + theme
- * colours. README promises "add to home screen" works; this is what makes
- * the promise true.
+ * Web App Manifest. Lets the browser install the site as an app (Chrome /
+ * Edge / Safari "Add to Dock", Android / iOS home screen) with the right
+ * name, icons and colours.
  *
- * Icon files need to live in `public/icons/` — leaving the references in
- * here ahead of the assets so the manifest is ready to validate the
- * moment the icons drop. Until then, a single favicon entry keeps the
- * manifest valid.
+ * Icons: the 192 and 512 px PNGs in `public/` are the app icon in the dock,
+ * taskbar and launcher; without them the browser blows up the 32 px favicon.
+ * The mark sits inside the middle 80%, so the 512 also serves as the
+ * maskable icon Android crops to a circle or rounded square.
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -28,11 +27,10 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "portrait-primary",
     categories: ["developer", "utilities", "productivity"],
     icons: [
-      {
-        src: "/favicon.ico",
-        sizes: "any",
-        type: "image/x-icon",
-      },
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/favicon.ico", sizes: "16x16 32x32", type: "image/x-icon" },
     ],
   };
 }
