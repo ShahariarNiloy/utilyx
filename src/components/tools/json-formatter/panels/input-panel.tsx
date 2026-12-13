@@ -22,7 +22,7 @@ interface InputPanelProps {
   isMobile?: boolean;
   /** Lets the parent (mobile "Upload") open this pane's file picker. */
   fileInputRef?: React.RefObject<HTMLInputElement | null>;
-  /** Format / Sort / Indent / Repair, at the start of the header (desktop). */
+  /** Format / Sort / Repair, at the start of the header (desktop). */
   actions?: React.ReactNode;
 }
 

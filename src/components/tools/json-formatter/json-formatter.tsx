@@ -26,7 +26,7 @@ import { StatsPanel } from "./panels/stats-panel";
 import { StatusBar } from "./panels/status-bar";
 import { useSchemaCheck } from "./hooks/use-schema-check";
 import { Dialog, DialogContent, DialogSideSheetContent, DialogTitle } from "@/components/primitives/dialog";
-import { ConvertMenu, MobileToolbar, OutputMenuItems, SchemaButton, TransformControls } from "./panels/workspace-toolbar";
+import { ConvertTabs, MobileToolbar, OutputMenuItems, SchemaButton, TransformControls } from "./panels/workspace-toolbar";
 import type { ConvertTarget } from "./json-formatter.types";
 import {
   buildShareUrl,
@@ -255,7 +255,7 @@ export function JsonFormatter({ tool }: { tool: Tool }) {
         />
       }
       extraActions={<SchemaButton onOpenSchema={toggleSchema} schemaActive={state.showSchema} schemaResult={schemaShown} />}
-      convert={<ConvertMenu state={state} />}
+      convert={<ConvertTabs state={state} />}
       state={state}
       isMobile={isMobile}
       onLoadSample={loadSampleAndRemember}

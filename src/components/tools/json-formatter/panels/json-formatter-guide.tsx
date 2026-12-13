@@ -119,10 +119,6 @@ export function GuideDialog({ open, onOpenChange }: { open: boolean; onOpenChang
                 One-way translations: JSON → CSV, YAML, TypeScript types, XML,
                 or Zod schema; and back from CSV / YAML to JSON.
               </Row>
-              <Row label="Indent">
-                <Strong>2 spaces</Strong>, <Strong>4 spaces</Strong>, or{" "}
-                <Strong>Tab</Strong>. Applied on Format and on paste-format.
-              </Row>
             </div>
           </Section>
 

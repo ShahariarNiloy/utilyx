@@ -38,7 +38,7 @@ export const seoData = {
           tint: "clay",
           title: "Converting between formats",
           description:
-            "One-click conversion to YAML, CSV, XML, JSON Schema, or directly to TypeScript / Go / Python / Rust / Zod types from the Convert to… menu or the chips under the editor.",
+            "One-click conversion to YAML, CSV, XML, JSON Schema, or directly to TypeScript / Go / Python / Rust / Zod types from the tabs above the output or the chips under the editor.",
         },
       ],
   faqs: [

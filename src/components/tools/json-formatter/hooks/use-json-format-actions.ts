@@ -23,11 +23,10 @@ const normalizeBreaks = (s: string) => s.replace(/\r\n?/g, "\n");
 
 export function useJsonFormatActions(state: JsonState) {
   const {
-    input, setInput, getLatestInput,
+    setInput, getLatestInput,
     output, setOutput,
-    indent, setIndent,
+    indent,
     sortOrder,
-    conversionResult, minifyStats,
     setSortOrder,
     setValidation,
     setMinifyStats, setConversionResult,
@@ -118,19 +117,6 @@ export function useJsonFormatActions(state: JsonState) {
       toast.error(err instanceof Error ? err.message : "Format failed");
     }
   }, [indent, sortOrder, dispatch, startJob, rejectInvalid, showFormatted]);
-
-  /**
-   * Change the indent and, if the output on screen is a Format / Sort result
-   * of the current input, re-format it right away so the choice is visible.
-   * Minified or converted output is left as is (indent doesn't apply).
-   */
-  const changeIndent = useCallback((next: IndentStyle) => {
-    setIndent(next);
-    const cur = liveInput();
-    // An edit just flushed makes the output on screen stale — nothing to re-indent.
-    if (cur !== input || !output || conversionResult || minifyStats || !cur.trim()) return;
-    runFormat(cur, sortOrder, next);
-  }, [setIndent, liveInput, output, conversionResult, minifyStats, input, sortOrder, runFormat]);
 
   /**
    * Format the input into the output with an explicit key order. Drives the
@@ -388,7 +374,7 @@ export function useJsonFormatActions(state: JsonState) {
   }, [output, indent, dispatch, startJob, setOutput, setMinifyStats]);
 
   return {
-    format, formatWith, formatFrom, formatPaste, minify, validate, sortKeys, changeIndent,
+    format, formatWith, formatFrom, formatPaste, minify, validate, sortKeys,
     repair, applyRepair, cancelRepair,
     restoreFromMinify, runFormat,
   };

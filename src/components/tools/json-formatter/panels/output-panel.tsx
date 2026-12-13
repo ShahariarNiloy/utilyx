@@ -41,6 +41,7 @@ import type { ViewMode } from "../json-formatter.types";
 import type { JsonFormatterState } from "../use-json-formatter";
 import type { HistoryEntry } from "../hooks/use-history";
 import { OutputSearchBar } from "./output-search-bar";
+import { outputTabClass } from "./workspace-toolbar";
 import { EmptyState, InvalidState } from "./empty-state";
 import { applySearchHighlight, highlight, langForOutput } from "../json-highlighter";
 import { formatJson, formatJsonText } from "../json-formatter.lib";
@@ -74,7 +75,7 @@ interface OutputPanelProps {
   menuItems?: React.ReactNode;
   /** Shown before Copy (the Schema button once a schema is set). */
   extraActions?: React.ReactNode;
-  /** The Convert to… menu, last in the header. */
+  /** The conversion tabs, after the view tabs. */
   convert?: React.ReactNode;
 }
 
@@ -178,8 +179,11 @@ function OutputPanelImpl({
   // Swapping views remounts a tree of components. Mark the swap as a
   // non-urgent transition so the click feedback (button highlight) is
   // immediate while the heavy render is allowed to interleave.
+  // Leaving a conversion (YAML, TypeScript…) for a JSON view formats the
+  // input again, so Code shows JSON and Copy copies JSON.
   const switchView = useCallback(
     (mode: typeof state.viewMode) => {
+      if (state.conversionResult) state.format();
       startTransition(() => state.setViewMode(mode));
     },
     [state],
@@ -220,10 +224,10 @@ function OutputPanelImpl({
         )
       ) : (
         <div className="@container flex min-h-[46px] shrink-0 items-center gap-1 border-b border-border-subtle bg-toolbar px-2">
-          <div role="tablist" aria-label="Output view" className="flex gap-0.5">
+          <div role="tablist" aria-label="Output view" className="flex min-w-0 items-center gap-0.5">
             {VIEW_LABELS.filter((v) => v.mode !== "graph" || state.viewMode === "graph").map(({ mode, label }) => {
               const isDisabled = false;
-              const isActive = state.viewMode === mode;
+              const isActive = state.viewMode === mode && !state.conversionResult;
               const btn = (
                 <button
                   key={mode}
@@ -232,11 +236,7 @@ function OutputPanelImpl({
                   aria-selected={isActive}
                   disabled={isDisabled}
                   onClick={() => !isDisabled && switchView(mode)}
-                  className={cn(
-                    "min-h-[34px] rounded-lg px-3 text-[13px] font-semibold transition-colors select-none",
-                    isActive ? "bg-white/[.07] text-text" : "text-text-tertiary hover:text-text",
-                    isDisabled && "cursor-not-allowed opacity-40 hover:text-text-tertiary",
-                  )}
+                  className={outputTabClass(isActive)}
                 >
                   {label}
                 </button>
@@ -249,8 +249,21 @@ function OutputPanelImpl({
                 btn
               );
             })}
+            {convert}
           </div>
           <span className="grow" />
+          {/* Tree only: open or close every node in one click. */}
+          {state.viewMode === "tree" && (
+            <>
+              <IconBtn label="Expand all" onClick={() => state.setTreeExpandAll((n) => n + 1)} disabled={!hasText}>
+                <UnfoldVertical size={15} />
+              </IconBtn>
+              <IconBtn label="Collapse all" onClick={() => state.setTreeCollapseAll((n) => n + 1)} disabled={!hasText}>
+                <FoldVertical size={15} />
+              </IconBtn>
+              <span aria-hidden="true" className="mx-1 h-5 w-px bg-border-subtle" />
+            </>
+          )}
           <IconBtn label="Search output" onClick={handleToggleSearch} pressed={showSearch} disabled={!hasText}>
             <Search size={15} />
           </IconBtn>
@@ -281,14 +294,6 @@ function OutputPanelImpl({
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => switchView("graph")}>Graph view</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={state.viewMode !== "tree"} onClick={() => state.setTreeExpandAll((n) => n + 1)}>
-                <UnfoldVertical size={14} className="mr-2 text-text-faint" aria-hidden />
-                Expand all
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={state.viewMode !== "tree"} onClick={() => state.setTreeCollapseAll((n) => n + 1)}>
-                <FoldVertical size={14} className="mr-2 text-text-faint" aria-hidden />
-                Collapse all
-              </DropdownMenuItem>
               {/* Both panes follow this (input and output). On by default up
                   to 256 KB; off above it, where wrapping slows scrolling. */}
               <DropdownMenuItem disabled={state.viewMode !== "tree" && state.viewMode !== "code"} onClick={() => state.setWrapText(!state.wrapText)}>
@@ -313,7 +318,6 @@ function OutputPanelImpl({
               {copied ? "Copied" : "Copy"}
             </button>
           </Tooltip>
-          {convert}
         </div>
       )}
 

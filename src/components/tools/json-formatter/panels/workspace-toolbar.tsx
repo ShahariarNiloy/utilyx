@@ -1,7 +1,7 @@
 "use client";
 
-import { ChevronDown, CircleCheck, CircleX, ExternalLink, FileCheck, IndentIncrease, Minimize, MoreHorizontal, Search, Share2, Wrench } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronDown, CircleCheck, CircleX, ExternalLink, FileCheck, Minimize, MoreHorizontal, Search, Share2, Wrench } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { SchemaCheckResult } from "../schema-check";
 import {
   DropdownMenu,
@@ -13,7 +13,7 @@ import {
 import { Tooltip } from "@/components/primitives/tooltip";
 import { cn } from "@/lib/cn";
 import { useHandoff } from "../hooks/use-handoff";
-import type { ConvertTarget, IndentStyle, SortOrder, ValidationState } from "../json-formatter.types";
+import type { ConvertTarget, SortOrder, ValidationState } from "../json-formatter.types";
 import type { JsonProblem, ProblemReport } from "../json-problems";
 import type { JsonFormatterState } from "../use-json-formatter";
 import { KeyCombo } from "@/components/shared/mod-key";
@@ -22,12 +22,6 @@ type Mode = "format" | "minify" | "sort";
 
 /** Label while a large-document job for that action runs in the worker. */
 const BUSY_LABEL: Record<Mode, string> = { format: "Formatting…", minify: "Minifying…", sort: "Sorting…" };
-
-const INDENTS: { value: IndentStyle; label: string; title: string }[] = [
-  { value: "2", label: "2", title: "2 spaces" },
-  { value: "4", label: "4", title: "4 spaces" },
-  { value: "tab", label: "Tab", title: "Tabs" },
-];
 
 /** Which transform produced the current output (none after a conversion). */
 function activeMode(state: JsonFormatterState): Mode | null {
@@ -38,7 +32,7 @@ function activeMode(state: JsonFormatterState): Mode | null {
 }
 
 /**
- * Format / Sort keys, indent and Repair. On desktop they sit in the Input
+ * Format / Sort keys and Repair. On desktop they sit in the Input
  * pane's header (one row per pane, no separate toolbar); the pane is a size
  * container, so labels shorten as it narrows. Minify isn't a button any
  * more: it's in the output ⋯ menu, the mobile More sheet and ⌘⇧M.
@@ -99,44 +93,6 @@ export function TransformControls({ state, isMobile, report }: { state: JsonForm
     </div>
   );
 
-  // Three options → a segmented toggle: every choice visible, one click,
-  // and no OS-drawn <select> popup that ignores the dark theme.
-  const indent = (
-    <div
-      role="radiogroup"
-      aria-label="Indent"
-      title="Indent"
-      className={cn(
-        "inline-flex shrink-0 items-center gap-0.5 border border-border p-[3px] text-text-tertiary",
-        isMobile ? "min-h-11 rounded-[10px] pl-2" : "min-h-[34px] rounded-[9px] pl-2",
-      )}
-    >
-      <IndentIncrease size={14} aria-hidden className={cn("mr-0.5", !isMobile && "@xl:hidden")} />
-      {!isMobile && <span className="mr-1 hidden text-[13px] select-none @xl:inline">Indent</span>}
-      {INDENTS.map((i) => {
-        const on = state.indent === i.value;
-        return (
-          <button
-            key={i.value}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            aria-label={i.title}
-            title={i.title}
-            onClick={() => state.changeIndent(i.value)}
-            className={cn(
-              "inline-flex items-center justify-center rounded-[6px] font-mono font-semibold transition-colors",
-              isMobile ? "min-h-9 min-w-9 px-1.5 text-[12.5px]" : "min-h-[26px] min-w-[26px] px-2 text-[12.5px]",
-              on ? "bg-selected text-text shadow-[inset_0_1px_0_rgba(255,255,255,.08)]" : "hover:bg-white/6 hover:text-text",
-            )}
-          >
-            {i.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-
   const problems = invalid ? (report?.problems ?? []) : [];
   const repairButton = (
     <button
@@ -177,7 +133,6 @@ export function TransformControls({ state, isMobile, report }: { state: JsonForm
   return (
     <div aria-busy={state.actionPending ? true : undefined} className={cn("flex min-w-0 items-center", isMobile ? "w-full gap-2" : "gap-1.5")}>
       {segments}
-      {indent}
       {repair}
     </div>
   );
@@ -220,7 +175,7 @@ function ModeLabel({ mode, label }: { mode: "format" | "sort"; label: string }) 
 }
 
 /**
- * Mobile: one row above the panes (Format · indent · Repair · More). Share,
+ * Mobile: one row above the panes (Format · Repair · More). Share,
  * Sort keys and Minify are in the More sheet.
  */
 export function MobileToolbar({ state, report, onOpenMore }: { state: JsonFormatterState; report: ProblemReport | null; onOpenMore: () => void }) {
@@ -293,38 +248,103 @@ export function SchemaButton({ onOpenSchema, schemaActive, schemaResult }: Pick<
   );
 }
 
-/** The cream "Convert to…" menu, at the end of the output pane's header. */
-export function ConvertMenu({ state }: { state: JsonFormatterState }) {
+/** The conversions shown as tabs; the rest are in the ▾ menu after them. */
+interface Target { target: ConvertTarget; slug: string; label: string; group: number }
+const MAIN_TARGETS: Target[] = [
+  { target: "typescript", slug: "json-to-typescript", label: "TypeScript", group: -1 },
+  { target: "yaml", slug: "json-to-yaml", label: "YAML", group: -1 },
+  { target: "csv", slug: "json-to-csv", label: "CSV", group: -1 },
+];
+const MORE_TARGETS: Target[] = [
+  { target: "zod", slug: "json-to-zod", label: "Zod", group: 0 },
+  { target: "schema", slug: "json-schema", label: "JSON Schema", group: 0 },
+  { target: "go", slug: "json-to-go", label: "Go", group: 1 },
+  { target: "python", slug: "json-to-python", label: "Python", group: 1 },
+  { target: "rust", slug: "json-to-rust", label: "Rust", group: 1 },
+  { target: "xml", slug: "json-to-xml", label: "XML", group: 2 },
+];
+
+// Header widths (px) at which TypeScript, YAML and CSV get their own tab;
+// below that they're in the ▾ menu.
+const TAB_MIN_WIDTH = [672, 768, 800];
+
+/** How many of MAIN_TARGETS fit as tabs in the header around `el`. */
+function useTabsThatFit(el: HTMLElement | null) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const header = el?.parentElement?.parentElement;
+    if (!header) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const w = entry.contentRect.width;
+      setCount(TAB_MIN_WIDTH.filter((min) => w >= min).length);
+    });
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, [el]);
+  return count;
+}
+
+export const outputTabClass = (active: boolean) =>
+  cn(
+    "inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-lg px-3 text-[13px] font-semibold whitespace-nowrap transition-colors select-none disabled:cursor-not-allowed disabled:opacity-40",
+    active ? "bg-white/[.07] text-text" : "text-text-tertiary enabled:hover:text-text",
+  );
+
+/**
+ * Conversions as tabs after Code / Tree / Table / Path: the three most used
+ * ones, then a ▾ menu with the rest. The tab of the current conversion is
+ * the selected one; the ▾ shows its name when it's one from the menu.
+ */
+export function ConvertTabs({ state }: { state: JsonFormatterState }) {
   const hasInput = state.input.trim().length > 0;
-  const invalid = state.validation.status === "invalid";
+  const disabled = !hasInput || state.validation.status === "invalid";
   const handoff = useHandoff(state);
+  const current = state.conversionResult?.format ?? null;
+  const [divider, setDivider] = useState<HTMLSpanElement | null>(null);
+  const fit = useTabsThatFit(divider);
+  const tabs = MAIN_TARGETS.slice(0, fit);
+  const inMenu = [...MAIN_TARGETS.slice(fit), ...MORE_TARGETS];
+  const fromMenu = inMenu.find((t) => t.target === current);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <>
+      <span ref={setDivider} aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border-subtle" />
+      {tabs.map(({ target, label }) => (
         <button
+          key={target}
           type="button"
-          disabled={!hasInput || invalid}
-          className="btn-action ml-1 inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-[9px] px-3 text-[13px] font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
+          role="tab"
+          aria-selected={current === target}
+          disabled={disabled}
+          title={`Convert to ${label}`}
+          onClick={() => state.convert(target)}
+          className={outputTabClass(current === target)}
         >
-          <span className="hidden @lg:inline">Convert to…</span>
-          <span className="@lg:hidden">Convert</span>
-          <ChevronDown size={13} strokeWidth={2.2} aria-hidden />
+          {label}
         </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-56">
-        <ConvertItem state={state} handoff={handoff} target="typescript" slug="json-to-typescript" label="TypeScript" />
-        <ConvertItem state={state} handoff={handoff} target="zod" slug="json-to-zod" label="Zod" />
-        <ConvertItem state={state} handoff={handoff} target="schema" slug="json-schema" label="JSON Schema" />
-        <DropdownMenuSeparator />
-        <ConvertItem state={state} handoff={handoff} target="go" slug="json-to-go" label="Go" />
-        <ConvertItem state={state} handoff={handoff} target="python" slug="json-to-python" label="Python" />
-        <ConvertItem state={state} handoff={handoff} target="rust" slug="json-to-rust" label="Rust" />
-        <DropdownMenuSeparator />
-        <ConvertItem state={state} handoff={handoff} target="yaml" slug="json-to-yaml" label="YAML" />
-        <ConvertItem state={state} handoff={handoff} target="xml" slug="json-to-xml" label="XML" />
-        <ConvertItem state={state} handoff={handoff} target="csv" slug="json-to-csv" label="CSV" />
-      </DropdownMenuContent>
-    </DropdownMenu>
+      ))}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label={fromMenu ? `${fromMenu.label}, more conversions` : "More conversions"}
+            title="More conversions"
+            className={cn(outputTabClass(Boolean(fromMenu)), "px-2")}
+          >
+            {fromMenu?.label}
+            <ChevronDown size={14} strokeWidth={2.2} aria-hidden />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="min-w-56">
+          {inMenu.map((t, i) => (
+            <span key={t.target} className="contents">
+              {i > 0 && inMenu[i - 1].group !== t.group && <DropdownMenuSeparator />}
+              <ConvertItem state={state} handoff={handoff} target={t.target} slug={t.slug} label={t.label} />
+            </span>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }
 
@@ -376,7 +396,7 @@ function ConvertItem({ state, handoff, target, slug, label }: { state: JsonForma
   const busy = handoff.busySlug === slug;
   return (
     <DropdownMenuItem onClick={() => state.convert(target)} className="group flex items-center justify-between gap-2 pr-1">
-      <span>JSON → {label}</span>
+      <span>{label}</span>
       <button
         type="button"
         onClick={openDedicated}
