@@ -88,11 +88,13 @@ function Wordmark({ className }: { className: string }) {
         className,
       )}
     >
-      {/* A dotless ı, with the Quad mark where its dot would be. */}
+      {/* A dotless ı, with the Quad mark where its dot would be. The two share one grid cell rather
+          than using position:relative: Safari leaves out the text of a positioned child of a
+          background-clip:text element, which made the ı vanish on iPhones. */}
       ut
-      <span className="relative">
-        ı
-        <QuadMark size={64} className="absolute top-[0.2em] left-1/2 size-[0.22em] -translate-x-1/2" />
+      <span className="inline-grid justify-items-center">
+        <span className="[grid-area:1/1]">ı</span>
+        <QuadMark size={64} className="[grid-area:1/1] mt-[0.08em] size-[0.22em] self-start" />
       </span>
       lyx
     </div>
