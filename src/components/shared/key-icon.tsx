@@ -128,6 +128,7 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   "pdf-to-image": FileImage,
   "image-converter": ArrowLeftRight,
   "svg-viewer": PenTool,
+  "svg-editor": PenTool,
   "svg-optimizer": Shrink,
   "svg-to-png": ImageDown,
   "svg-to-react": Atom,

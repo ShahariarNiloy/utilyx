@@ -53,6 +53,7 @@ export const SEO_TITLES: Record<string, string> = {
   "pdf-to-image": "PDF to Image — PDF to JPG, PNG, WebP Online, No Upload",
   "image-converter": "Image Converter — JPG, PNG, WebP, AVIF & HEIC",
   "svg-viewer": "SVG Viewer & Editor — Preview, Optimize, PNG, React",
+  "svg-editor": "SVG Editor Online — Edit Colours, Shapes & Code, No Upload",
   "svg-optimizer": "SVG Optimizer — Compress SVG with SVGO, No Upload",
   "svg-to-png": "SVG to PNG Converter — Any Size, Transparent, No Upload",
   "svg-to-react": "SVG to React Component — TSX, React Native & JSX",

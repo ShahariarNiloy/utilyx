@@ -97,6 +97,7 @@ export const TOOL_PRESENTATION: Record<string, ToolPresentation> = {
   "pdf-to-image": { glyph: "▤", task: "convert", desc: "Pages to PNG, JPG, WebP", tagline: "Turn PDF pages into PNG, JPG or WebP — on your device." },
   "image-converter": { glyph: "⇄", task: "convert", desc: "JPG, PNG, WebP, AVIF, HEIC", tagline: "Convert JPG, PNG, WebP, AVIF and HEIC — in your browser, no upload." },
   "svg-viewer": { glyph: "</>", task: "inspect", desc: "Preview, optimize, PNG, React", card: "Preview, SVGO, PNG, data URI, React", tagline: "See any SVG, then optimize it or export it as PNG, data URI or React." },
+  "svg-editor": { glyph: "</>", task: "format", desc: "Edit shapes, colours and code", tagline: "Click a shape to recolour, restroke, move or delete it, or edit the code." },
   "svg-optimizer": { glyph: "</>", task: "format", desc: "Smaller SVGs with SVGO", tagline: "Shrink SVG exports with SVGO and see the size before and after." },
   "svg-to-png": { glyph: "</>", task: "convert", label: "SVG → PNG", desc: "PNG at any size", tagline: "A sharp PNG from any SVG, at 1× to 4× or an exact width." },
   "svg-to-react": { glyph: "</>", task: "convert", label: "SVG → React", desc: "React, React Native, JSX", tagline: "Paste an SVG, get a typed React or React Native component." },

@@ -69,6 +69,8 @@ export const META_DESCRIPTIONS: Record<string, string> = {
     "Convert PDF pages to PNG, JPG or WebP at 72, 150 or 300 DPI, with transparent backgrounds and ZIP download. Runs in your browser, no upload.",
   "svg-viewer":
     "View and edit SVG code with a live preview, zoom and backgrounds, then optimize it with SVGO or export PNG, data URI or a React component. No upload.",
+  "svg-editor":
+    "Edit SVG in your browser: click a shape to change its fill, stroke and opacity, move, duplicate or delete it, rotate or resize, or edit the code. No upload.",
   "svg-optimizer":
     "Optimize SVG files with SVGO in your browser: remove metadata, round decimals and see the size before and after. Free, no upload, no sign-up.",
   "svg-to-png":

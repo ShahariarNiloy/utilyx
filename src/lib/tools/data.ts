@@ -1975,6 +1975,17 @@ export const TOOLS: Tool[] = [
   // The SVG viewer opened on one tab: SEO variants of one tool (like
   // px-to-rem), so not showcased or counted; the viewer links to them.
   {
+    slug: "svg-editor",
+    name: "SVG editor",
+    description:
+      "Edit SVG online: change a shape's colours, stroke and order, rotate, resize, or edit the code.",
+    category: "Image",
+    tier: "free",
+    icon: "pen-tool",
+    tags: ["svg", "editor", "edit svg", "svg editor online", "recolor", "icon"],
+    isNew: true,
+  },
+  {
     slug: "svg-optimizer",
     name: "SVG optimizer",
     description:

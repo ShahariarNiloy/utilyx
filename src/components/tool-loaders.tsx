@@ -54,6 +54,7 @@ const LOADERS: Record<LiveSlug, ToolComponent> = {
   "px-to-pt-converter": cssUnit,
   "pt-to-px-converter": cssUnit,
   "svg-viewer": svgViewer,
+  "svg-editor": svgViewer,
   "svg-optimizer": svgViewer,
   "svg-to-png": svgViewer,
   "svg-to-react": svgViewer,

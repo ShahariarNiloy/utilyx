@@ -20,6 +20,43 @@ const SCRIPTS = {
 };
 
 export const SVG_SEO: Record<string, ToolContentProps> = {
+  "svg-editor": {
+    intro:
+      "Edit SVG files in your browser. Click any shape to change its colours, stroke and opacity, its position and size, or its text; align it to the canvas, nudge it with the arrow keys, duplicate, delete or reorder it. Add rectangles, circles, lines and text, browse every element in Layers, trim the canvas to the drawing, rotate, flip or recolour the whole thing, or edit the code directly: the preview and the code stay in step. Nothing is uploaded.",
+    usesNote: "Fix an SVG without opening a design app.",
+    useCases: [
+      { title: "Recolour an icon", description: "Change one shape's fill, or every use of a colour at once from Colours, and see it live while you pick." },
+      { title: "Remove or rearrange parts", description: "Delete a stray shape, duplicate one, or bring it in front of another, then copy or download the result." },
+      { title: "Fix an export", description: "Trim the empty space around an icon (and make it square), rotate or flip it, set its size, and optimize it before it goes into your project." },
+      { title: "Change a label", description: "Click a text element and type the new words; centre it on the canvas with one click." },
+      { title: "Learn what each line draws", description: "Hover a shape to see its code, or put the cursor in the code to see its shape outlined." },
+    ],
+    faqs: [
+      PRIVACY,
+      {
+        question: "Can I draw new shapes?",
+        answer:
+          "Not with a pen or shape tools: this editor changes SVGs you already have. Duplicate a shape to get a new one, or type new elements into the code; the preview updates as you type. For drawing from scratch, a design app such as Figma or Inkscape is the better fit.",
+      },
+      {
+        question: "Why didn't a colour change?",
+        answer:
+          "When a shape gets its colour from a CSS class or a gradient, its own fill or stroke can be overridden or isn't the colour you see. The panel edits the shape's style or attribute; Colours in the editor's header replaces a colour everywhere, including in <style>.",
+      },
+      {
+        question: "How do I move a shape?",
+        answer:
+          "Click it, then use the arrow keys (Shift for steps of 10). The tool adds or updates a translate() at the start of its transform, in the shape's own units, so it moves the same way in every app.",
+      },
+      {
+        question: "Can I undo?",
+        answer:
+          "Yes. The shape panel has its own Undo (or ⌘Z / Ctrl+Z when you are not typing in the code), every whole-drawing edit has Undo in its message, and the code editor keeps its own history.",
+      },
+      SCRIPTS,
+    ],
+    relatedSlugs: ["svg-viewer", "svg-optimizer", "svg-to-png", "svg-to-react"],
+  },
   "svg-viewer": {
     intro:
       "View, edit and convert SVG files in your browser. Paste SVG code or drop a .svg file and see it drawn as you type, with zoom, pan and light, dark or grid backgrounds. Then optimize it with SVGO, export a PNG at any size, copy it as a data URI or CSS background, or turn it into a React or React Native component. Nothing is uploaded.",
@@ -46,7 +83,7 @@ export const SVG_SEO: Record<string, ToolContentProps> = {
       {
         question: "Can I edit the SVG here?",
         answer:
-          "Yes. The left pane is a code editor with XML highlighting; the preview and every tab update as you type. Download .svg in the ⋯ menu saves your edited version.",
+          "Yes. Click a shape in the preview to change its fill, stroke and opacity, move, duplicate or delete it; rotate, flip, resize or recolour the whole drawing from the editor's header; or edit the code, which has XML highlighting. Download .svg in the ⋯ menu saves your version.",
       },
       {
         question: "Does Optimize change how it looks?",
@@ -54,7 +91,7 @@ export const SVG_SEO: Record<string, ToolContentProps> = {
           "It shouldn't: SVGO's default plugins only remove what doesn't draw (metadata, comments, hidden elements) and shorten numbers and paths. Fewer decimal places can shift tiny details, so check with the Preview toggle, which swaps between the original and the optimized file in the same frame.",
       },
     ],
-    relatedSlugs: ["image-converter", "xml-formatter", "base64", "image-compressor"],
+    relatedSlugs: ["svg-editor", "image-converter", "xml-formatter", "image-compressor"],
   },
   "svg-optimizer": {
     intro:

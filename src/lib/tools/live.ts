@@ -26,6 +26,7 @@ const LIVE = [
   "color-converter",
   "css-unit-converter",
   "svg-viewer",
+  "svg-editor",
   "svg-optimizer",
   "svg-to-png",
   "svg-to-react",
