@@ -14,7 +14,7 @@ import {
   Shapes,
   Trash2,
 } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ToolShell } from "@/components/layout/tool-shell";
 import { LazyCodeEditor } from "@/components/primitives/code-editor";
@@ -34,11 +34,14 @@ import type { Tool } from "@/lib/tools-registry";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { getSvgSeo, SvgViewerContent } from "./content";
 import { ColoursPopover, SizePopover } from "./svg-edit-controls";
-import { flipSvg, rotateSvg } from "./svg-viewer.edit";
-import { formatBytes, SAMPLE_SVG } from "./svg-viewer.lib";
+import { boxOf, flipSvg, padBox, rotateSvg, setViewBox } from "./svg-viewer.edit";
+import { deleteElement, duplicateElement, moveElement, nudgeElement, setAttribute, setPaint, setTextContent } from "./svg-viewer.element";
+import { ElementPanel, type Align, type ElementAction, type PaintProp } from "./svg-element-panel";
+import { EditorRail, LayersPanel } from "./svg-editor-rail";
+import { formatBytes, rootAttributes, SAMPLE_SVG } from "./svg-viewer.lib";
 import { OptimizePanel, PaneMessage, PngPanel, ReactPanel, UriPanel, type PngResult } from "./svg-panels";
 import { Divider, IconAction, PaneHeader, tabClass, TextAction } from "./svg-parts";
-import { SvgPreview, type PreviewLink } from "./svg-preview";
+import { SvgPreview, type PreviewApi, type PreviewLink } from "./svg-preview";
 import { useSvgViewer, type SvgTab } from "./use-svg-viewer";
 
 const TABS: ReadonlyArray<{ v: SvgTab; label: string }> = [
@@ -49,6 +52,7 @@ const TABS: ReadonlyArray<{ v: SvgTab; label: string }> = [
   { v: "react", label: "React" },
 ];
 
+const HINT = { editor: "Click a shape to edit it, or add one", viewer: "Click a shape to edit it" };
 const DOT: Record<StatusTone, string> = { ok: "text-success", error: "text-error", pending: "text-text-faint", idle: "text-text-faint" };
 const SIZE_NOTE = { default: "no width, height or viewBox: browsers draw it at 300 × 150", viewBox: "size from the viewBox", attributes: undefined };
 /** The workspace fills the window under the site header, like the JSON formatter. */
@@ -72,6 +76,8 @@ export function SvgViewer({ tool }: { tool: Tool }) {
   const [png, setPng] = useState<PngResult | null>(null);
   const onPng = useCallback((r: PngResult | null) => setPng(r), []);
   const [copied, setCopied] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const previewApi = useRef<PreviewApi | null>(null);
 
   const { info, analysis } = s;
   const hasInput = s.input.trim().length > 0;
@@ -133,10 +139,94 @@ export function SvgViewer({ tool }: { tool: Tool }) {
 
   const editsOff = !info;
 
+  const outline = s.selected ?? s.cursorEl;
   const link = useMemo<PreviewLink | undefined>(
-    () => (s.linkDoc ? { doc: s.linkDoc, onHover: s.hoverElement, onPick: s.pickElement, outline: s.cursorEl } : undefined),
-    [s.linkDoc, s.hoverElement, s.pickElement, s.cursorEl],
+    () => (s.linkDoc ? { doc: s.linkDoc, onHover: s.hoverElement, onPick: s.pickElement, outline } : undefined),
+    [s.linkDoc, s.hoverElement, s.pickElement, outline],
   );
+
+  // ── The selected shape's edits
+  const { editElement, clearSelection, undoElement, canUndo } = s;
+  const onPaint = useCallback(
+    (prop: PaintProp, value: string | null, draft: boolean) => editElement((t, r) => setPaint(t, r, prop, value), { draft }),
+    [editElement],
+  );
+  const onAction = useCallback(
+    (a: ElementAction) => {
+      if (a === "duplicate") editElement((t, r) => duplicateElement(t, r));
+      else if (a === "delete") editElement((t, r) => deleteElement(t, r));
+      else editElement((t, _r, all, k) => moveElement(t, all, k, a));
+    },
+    [editElement],
+  );
+  const onAttr = useCallback((name: string, value: string | null) => editElement((t, r) => setAttribute(t, r, name, value)), [editElement]);
+  const onText = useCallback((value: string) => editElement((t, r) => setTextContent(t, r, value)), [editElement]);
+
+  /** Move the selected shape by (dx, dy) canvas units, whatever its group's rotation or scale. */
+  const moveBy = useCallback(
+    (k: number, dx: number, dy: number) => {
+      const [lx, ly] = previewApi.current?.toParentDelta(k, dx, dy) ?? [dx, dy];
+      editElement((t, r) => nudgeElement(t, r, lx, ly));
+    },
+    [editElement],
+  );
+  const selectedK = s.selected;
+  const onAlign = useCallback(
+    (a: Align) => {
+      const api = previewApi.current;
+      const attrs = rootAttributes(s.readInput());
+      if (!api || !attrs || selectedK === null) return;
+      const canvas = boxOf(attrs);
+      const b = api.elementBox(selectedK);
+      if (!b) return;
+      const dxFor: Partial<Record<Align, number>> = { left: canvas.x - b.x, hcenter: canvas.x + canvas.w / 2 - (b.x + b.w / 2), right: canvas.x + canvas.w - (b.x + b.w) };
+      const dyFor: Partial<Record<Align, number>> = { top: canvas.y - b.y, vmiddle: canvas.y + canvas.h / 2 - (b.y + b.h / 2), bottom: canvas.y + canvas.h - (b.y + b.h) };
+      const dx = dxFor[a] ?? 0;
+      const dy = dyFor[a] ?? 0;
+      if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return;
+      moveBy(selectedK, dx, dy);
+    },
+    [s, selectedK, moveBy],
+  );
+  /** Fit the canvas (viewBox) to everything drawn, plus padding; optionally square. */
+  const fitCanvas = useCallback(
+    (pad: number, square: boolean) => {
+      const b = previewApi.current?.contentBox();
+      if (!b) {
+        toast("Nothing drawn to fit to", { duration: 1600 });
+        return;
+      }
+      s.apply(setViewBox(s.readInput(), padBox(b, pad, square)), square ? "Canvas fitted and made square" : "Canvas fitted to the drawing");
+    },
+    [s],
+  );
+
+  const hasSelection = s.element !== null && s.tab === "preview";
+  useEffect(() => {
+    if (!hasSelection) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      // Typing in the code editor or a field is never a shape edit.
+      if (t?.closest("input, textarea, select, [contenteditable], .cm-editor")) return;
+      const step = e.shiftKey ? 10 : 1;
+      const move: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (move[e.key]) {
+        e.preventDefault();
+        const [dx, dy] = move[e.key];
+        if (selectedK !== null) moveBy(selectedK, dx, dy);
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        editElement((text, r) => deleteElement(text, r));
+      } else if (e.key === "Escape") {
+        clearSelection();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey && canUndo) {
+        e.preventDefault();
+        undoElement();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hasSelection, editElement, clearSelection, undoElement, canUndo, moveBy, selectedK]);
 
   // ── Editor pane
   const editor = (
@@ -248,7 +338,47 @@ export function SvgViewer({ tool }: { tool: Tool }) {
     }
     switch (s.tab) {
       case "preview":
-        return s.url ? <SvgPreview src={s.url} width={info.width} height={info.height} alt="SVG preview" notes={notes} link={link} /> : null;
+        return s.url ? (
+          <SvgPreview
+            src={s.url}
+            width={info.width}
+            height={info.height}
+            alt="SVG preview"
+            notes={notes}
+            link={link}
+            apiRef={previewApi}
+            hint={s.element ? undefined : HINT[s.editMode ? "editor" : "viewer"]}
+            panel={
+              <>
+                {s.editMode && (
+                  <EditorRail
+                    onAdd={s.addShape}
+                    layersOpen={layersOpen}
+                    onToggleLayers={() => setLayersOpen((o) => !o)}
+                    onSelectParent={s.selectParent}
+                    canSelectParent={s.element?.hasParent ?? false}
+                    onFitCanvas={fitCanvas}
+                  />
+                )}
+                {s.editMode && layersOpen && <LayersPanel layers={s.layers} selected={s.selected} onSelect={s.pickElement} onHover={s.hoverElement} />}
+                {s.element && (
+                  <ElementPanel
+                    el={s.element}
+                    onPaint={onPaint}
+                    onAction={onAction}
+                    onAttr={onAttr}
+                    onText={onText}
+                    onAlign={onAlign}
+                    canAlign={!!s.linkDoc}
+                    onUndo={undoElement}
+                    canUndo={canUndo}
+                    onClose={clearSelection}
+                  />
+                )}
+              </>
+            }
+          />
+        ) : null;
       case "optimize":
         return (
           <OptimizePanel

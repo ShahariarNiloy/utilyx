@@ -1,12 +1,15 @@
 "use client";
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveText } from "@/components/tools/code-formatter/use-live-text";
 import { useHandoffInput } from "@/components/shared/use-handoff-input";
 import { toast } from "sonner";
 import { applyFlavor, format } from "@/components/tools/xml-formatter/xml-formatter.lib";
-import { analyzeSvg, annotateSvg, byteLength, elementAt, formatBytes, parseSvgTree, SAMPLE_SVG, savings, svgToBase64Uri, uriSnippets, withSize, type SvgInfo } from "./svg-viewer.lib";
+import { analyzeSvg, annotateSvg, rootAttributes, byteLength, elementAt, formatBytes, parseSvgTree, SAMPLE_SVG, savings, svgToBase64Uri, uriSnippets, withSize, type SvgInfo } from "./svg-viewer.lib";
 import { DEFAULT_REACT_OPTIONS, svgToReact, type ReactOptions } from "./svg-viewer.react";
+import { GEOMETRY, textContentOf, firstShape, insertElement, layersOf, paintOf, parentOf, shapeMarkup, siblingsOf, startTag, type ElementEdit, type ShapeKind } from "./svg-viewer.element";
+import { boxOf } from "./svg-viewer.edit";
+import type { ElementRange } from "./svg-viewer.lib";
 import { DEFAULT_OPTIMIZE, optimizeSvg, type OptimizeOptions } from "./svg-viewer.optimize";
 
 export type SvgTab = "preview" | "optimize" | "png" | "uri" | "react";
@@ -14,6 +17,7 @@ export type SvgTab = "preview" | "optimize" | "png" | "uri" | "react";
 /** The tab each page opens on: the SEO pages are the same tool, preset. */
 export const TAB_FOR_SLUG: Record<string, SvgTab> = {
   "svg-viewer": "preview",
+  "svg-editor": "preview",
   "svg-optimizer": "optimize",
   "svg-to-png": "png",
   "svg-to-react": "react",
@@ -34,6 +38,7 @@ interface OptimizeState {
 
 export function useSvgViewer(slug: string) {
   const live = useLiveText(SAMPLE_SVG);
+  const { read, replace } = live;
   useHandoffInput(slug, live.replace);
   const [tab, setTab] = useState<SvgTab>(TAB_FOR_SLUG[slug] ?? "preview");
 
@@ -63,13 +68,141 @@ export function useSvgViewer(slug: string) {
     },
     [ranges],
   );
+  // ── The selected element (clicked in the preview), followed by where it starts.
+  const [selFrom, setSelFrom] = useState<number | null>(null);
+  const selected = useMemo(() => {
+    if (selFrom === null || !ranges) return null;
+    const k = ranges.findIndex((r) => r.from === selFrom);
+    return k > 0 ? k : null; // never the root <svg>
+  }, [selFrom, ranges]);
   const pickElement = useCallback(
     (k: number) => {
       const r = ranges?.[k];
-      if (r) setMark({ from: r.from, to: r.to, scroll: true, select: true });
+      if (!r) return;
+      setMark({ from: r.from, to: r.to, scroll: true, select: true });
+      setSelFrom(r.from);
     },
     [ranges],
   );
+  const clearSelection = useCallback(() => setSelFrom(null), []);
+
+  /** The editor page: shape tools, layers, and a shape selected from the start. */
+  const editMode = slug === "svg-editor";
+  const [openedWithShape, setOpenedWithShape] = useState(false);
+  if (editMode && !openedWithShape && ranges) {
+    // Adjusting state during render (once): the panel is open on first paint.
+    setOpenedWithShape(true);
+    const k = firstShape(raw, ranges);
+    if (k !== null) setSelFrom(ranges[k].from);
+  }
+  /** The selected element's code, tinted (the pointer's hover, when there is one, wins). */
+  const selRange = selected !== null && ranges ? ranges[selected] : null;
+  const editorMark = useMemo(
+    () => mark ?? (selRange ? { from: selRange.from, to: selRange.to, scroll: false } : null),
+    [mark, selRange],
+  );
+
+  /** What the element panel shows about the selected element. */
+  const element = useMemo(() => {
+    if (selected === null || !ranges) return null;
+    const tag = startTag(raw, ranges[selected]);
+    if (!tag) return null;
+    const sibs = siblingsOf(ranges, selected);
+    const i = sibs.indexOf(selected);
+    return {
+      k: selected,
+      name: tag.name,
+      id: tag.attrs.id,
+      line: raw.slice(0, ranges[selected].from).split("\n").length,
+      paint: paintOf(tag.attrs),
+      geometry: (GEOMETRY[tag.name] ?? []).map((name) => ({ name, value: tag.attrs[name] ?? "" })),
+      text: tag.name === "text" || tag.name === "tspan" ? textContentOf(raw, ranges[selected]) : null,
+      canUp: i >= 0 && i < sibs.length - 1,
+      canDown: i > 0,
+      /** Inside a group (not directly in the root <svg>). */
+      hasParent: (parentOf(ranges, selected) ?? 0) > 0,
+    };
+  }, [selected, ranges, raw]);
+
+  /** Element edits since the last other change, newest last, for the panel's Undo. */
+  const history = useRef<string[]>([]);
+  /** The text right after the last element edit: if the code changed since, Undo would lose that work. */
+  const afterEdit = useRef<string | null>(null);
+  const [canUndo, setCanUndo] = useState(false);
+  /**
+   * Apply an edit to the selected element. Positions are taken from the
+   * current text (re-read, so typing that hasn't reached the preview yet
+   * isn't lost); the selection follows the element.
+   */
+  const editElement = useCallback(
+    (fn: (text: string, r: ElementRange, all: readonly ElementRange[], k: number) => ElementEdit, opts: { draft?: boolean } = {}) => {
+      if (selFrom === null) return;
+      const text = read();
+      const all = annotateSvg(text).ranges;
+      const k = all.findIndex((r) => r.from === selFrom);
+      if (k <= 0) return;
+      const edit = fn(text, all[k], all, k);
+      if (opts.draft) {
+        setDraft(edit.text);
+        return;
+      }
+      setDraft(null);
+      if (edit.text === text) return;
+      if (afterEdit.current !== null && afterEdit.current !== text) history.current = [];
+      history.current = [...history.current.slice(-49), text];
+      afterEdit.current = edit.text;
+      setCanUndo(true);
+      replace(edit.text);
+      setSelFrom(edit.at);
+      // The old tint's positions are stale now; the selection's own tint takes over.
+      setMark(null);
+    },
+    [selFrom, read, replace],
+  );
+  /** Add a new shape on top (inside the selected group, if a group is selected), and select it. */
+  const addShape = useCallback(
+    (kind: ShapeKind) => {
+      const text = read();
+      const all = annotateSvg(text).ranges;
+      const attrs = rootAttributes(text);
+      if (!attrs || !all.length) return;
+      const sel = selFrom === null ? -1 : all.findIndex((r) => r.from === selFrom);
+      // Into a group only when the group itself is selected; otherwise on top of the whole
+      // drawing, so a new shape isn't rotated or scaled by a group it happens to be next to.
+      const parent = sel > 0 && startTag(text, all[sel])?.name === "g" ? sel : 0;
+      const edit = insertElement(text, all, parent, shapeMarkup(kind, boxOf(attrs)));
+      if (edit.at === null) return;
+      if (afterEdit.current !== null && afterEdit.current !== text) history.current = [];
+      history.current = [...history.current.slice(-49), text];
+      afterEdit.current = edit.text;
+      setCanUndo(true);
+      replace(edit.text);
+      setSelFrom(edit.at);
+      setMark(null);
+    },
+    [read, replace, selFrom],
+  );
+  const selectParent = useCallback(() => {
+    if (selected === null || !ranges) return;
+    const p = parentOf(ranges, selected);
+    if (p !== null && p > 0) setSelFrom(ranges[p].from);
+  }, [selected, ranges]);
+  const layers = useMemo(() => (editMode && ranges ? layersOf(raw, ranges) : []), [editMode, ranges, raw]);
+
+  const undoElement = useCallback(() => {
+    if (afterEdit.current !== read()) {
+      // The code was edited by hand since: going back would throw that away.
+      history.current = [];
+      afterEdit.current = null;
+      setCanUndo(false);
+      toast("The code changed since; use the editor's undo (⌘Z / Ctrl+Z)", { duration: 2400 });
+      return;
+    }
+    const prev = history.current.pop();
+    afterEdit.current = prev ?? null;
+    setCanUndo(history.current.length > 0);
+    if (prev !== undefined) replace(prev);
+  }, [read, replace]);
   const onCursor = useCallback(
     ({ ln, col }: { ln: number; col: number }) => {
       if (!ranges) return;
@@ -114,7 +247,6 @@ export function useSvgViewer(slug: string) {
   // ── Data URIs
   const snippets = useMemo(() => (tab === "uri" && info ? uriSnippets(svg, info) : []), [tab, info, svg]);
 
-  const { read, replace } = live;
   const acceptFile = useCallback(
     async (file: File) => {
       replace(await file.text());
@@ -168,11 +300,21 @@ export function useSvgViewer(slug: string) {
     acceptFile,
     setDraft,
     linkDoc,
-    mark,
+    mark: editorMark,
     cursorEl,
     hoverElement,
     pickElement,
     onCursor,
+    selected,
+    element,
+    editMode,
+    addShape,
+    selectParent,
+    layers,
+    clearSelection,
+    editElement,
+    undoElement,
+    canUndo,
     apply,
     edit,
     prettify,

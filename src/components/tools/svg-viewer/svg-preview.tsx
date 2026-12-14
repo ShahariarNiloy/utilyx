@@ -1,7 +1,7 @@
 "use client";
 
 import { Maximize, Minus, Plus } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { cn } from "@/lib/cn";
 import { ELEMENT_ATTR } from "./svg-viewer.lib";
 
@@ -45,6 +45,33 @@ export interface PreviewLink {
   outline: number | null;
 }
 
+/** A box in the drawing's own units (the root viewBox). */
+export interface CanvasBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Measurements from the live preview, in the drawing's units: what aligning
+ * a shape and fitting the canvas need, and what an arrow-key move becomes
+ * inside a rotated or scaled group.
+ */
+export interface PreviewApi {
+  /** Everything drawn, as one box. */
+  contentBox(): CanvasBox | null;
+  /** Element k's box (its transforms applied). */
+  elementBox(k: number): CanvasBox | null;
+  /** A move of (dx, dy) in canvas units, as a translate() for element k (in its parent's units). */
+  toParentDelta(k: number, dx: number, dy: number): [number, number] | null;
+}
+
+/** An element the browser can measure (getBBox / getScreenCTM), from the frame's own realm. */
+function graphics(el: Element | null | undefined): SVGGraphicsElement | null {
+  return el && "getBBox" in el && "getScreenCTM" in el ? (el as SVGGraphicsElement) : null;
+}
+
 interface Box4 {
   left: number;
   top: number;
@@ -65,6 +92,9 @@ export function SvgPreview({
   overlay,
   notes,
   link,
+  panel,
+  hint,
+  apiRef,
 }: {
   src: string;
   width: number;
@@ -76,6 +106,12 @@ export function SvgPreview({
   notes?: string[];
   /** Link the drawing to the code: hover marks an element's lines, click selects them. */
   link?: PreviewLink;
+  /** A panel over the preview (the selected shape's editor). */
+  panel?: ReactNode;
+  /** A short hint at the top left (e.g. "Click a shape to edit it"). */
+  hint?: string;
+  /** Filled with measuring functions while the linked preview is shown. */
+  apiRef?: RefObject<PreviewApi | null>;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -95,7 +131,7 @@ export function SvgPreview({
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the first layout measurement, before paint
+    // The first layout measurement, before paint.
     setSize({ w: el.clientWidth, h: el.clientHeight });
     const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
     ro.observe(el);
@@ -160,7 +196,7 @@ export function SvgPreview({
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button,[data-no-pan]")) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
   };
@@ -171,7 +207,7 @@ export function SvgPreview({
       setPan({ x: d.px + e.clientX - d.x, y: d.py + e.clientY - d.y });
       return;
     }
-    if (!link || (e.target as HTMLElement).closest("button")) return;
+    if (!link || (e.target as HTMLElement).closest("button,[data-no-pan]")) return;
     const { clientX, clientY } = e;
     cancelAnimationFrame(raf.current);
     raf.current = requestAnimationFrame(() => setHover(hit(clientX, clientY)));
@@ -204,6 +240,58 @@ export function SvgPreview({
     const el = outlineK === null ? null : doc?.querySelector(`[${ELEMENT_ATTR}="${outlineK}"]`);
     setOutlineBox(el && el !== doc?.body.firstElementChild ? toLocal(el.getBoundingClientRect()) : null);
   }, [outlineK, toLocal]);
+  // Measuring for align / fit / nudge, through the frame's DOM.
+  useEffect(() => {
+    if (!apiRef) return;
+    const parts = () => {
+      const doc = frame.current?.contentDocument;
+      const root = graphics(doc?.body.firstElementChild);
+      const toRoot = root?.getScreenCTM()?.inverse();
+      return doc && root && toRoot ? { doc, root, toRoot } : null;
+    };
+    const el = (doc: Document, k: number) => graphics(doc.querySelector(`[${ELEMENT_ATTR}="${k}"]`));
+    apiRef.current = {
+      contentBox() {
+        const p = parts();
+        if (!p) return null;
+        const b = p.root.getBBox();
+        return b.width || b.height ? { x: b.x, y: b.y, w: b.width, h: b.height } : null;
+      },
+      elementBox(k) {
+        const p = parts();
+        const e = p && el(p.doc, k);
+        const m = e?.getScreenCTM();
+        if (!p || !e || !m) return null;
+        const b = e.getBBox();
+        const toCanvas = p.toRoot.multiply(m);
+        const pts = [
+          [b.x, b.y],
+          [b.x + b.width, b.y],
+          [b.x, b.y + b.height],
+          [b.x + b.width, b.y + b.height],
+        ].map(([x, y]) => new DOMPoint(x, y).matrixTransform(toCanvas));
+        const xs = pts.map((q) => q.x);
+        const ys = pts.map((q) => q.y);
+        return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+      },
+      toParentDelta(k, dx, dy) {
+        const p = parts();
+        const e = p && el(p.doc, k);
+        const parent = graphics(e?.parentElement);
+        const pm = parent?.getScreenCTM();
+        if (!p || !pm) return null;
+        // The parent's units → canvas units; undo its linear part (rotation, scale, skew).
+        const { a, b, c, d } = p.toRoot.multiply(pm);
+        const det = a * d - b * c;
+        if (!det) return null;
+        return [(d * dx - c * dy) / det, (-b * dx + a * dy) / det];
+      },
+    };
+    return () => {
+      apiRef.current = null;
+    };
+  }, [apiRef]);
+
   const linkedDoc = link?.doc;
   useLayoutEffect(() => {
     if (linkedDoc === undefined) return;
@@ -223,10 +311,10 @@ export function SvgPreview({
         drag.current = null;
       }}
       onPointerLeave={onLeave}
-      onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && setScale(null)}
+      onDoubleClick={(e) => !(e.target as HTMLElement).closest("button,[data-no-pan]") && setScale(null)}
       className={cn("relative min-h-[320px] flex-1 cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing", BG[bg])}
     >
-      {!measured ? null : link ? (
+      {measured && link && (
         <iframe
           ref={frame}
           title={alt}
@@ -238,7 +326,8 @@ export function SvgPreview({
           className="pointer-events-none absolute border-0 [color-scheme:dark]"
           style={{ left, top }}
         />
-      ) : (
+      )}
+      {measured && !link && (
         /* eslint-disable-next-line @next/next/no-img-element -- a data URI of the user's SVG, nothing for next/image to optimise */
         <img
           src={src}
@@ -260,6 +349,11 @@ export function SvgPreview({
           ))}
         </ul>
       )}
+
+      {hint && !notes?.length && (
+        <span className="pointer-events-none absolute top-3 left-3 rounded-lg border border-border bg-surface/90 px-2.5 py-1 text-xs text-text-muted">{hint}</span>
+      )}
+      {panel}
 
       {/* Floating bar: backgrounds and zoom, over the drawing, out of its way. */}
       <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 cursor-default items-center gap-1 rounded-xl border border-border bg-surface/95 p-1 shadow-float backdrop-blur-sm">
