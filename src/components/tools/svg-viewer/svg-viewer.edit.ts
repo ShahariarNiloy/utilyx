@@ -11,7 +11,7 @@ const ROOT_CLOSE = /<\/svg\s*>(?![\s\S]*<\/svg\s*>)/i;
 
 const fmt = (n: number) => String(Math.round(n * 1000) / 1000);
 
-interface Box {
+export interface Box {
   x: number;
   y: number;
   w: number;
@@ -19,7 +19,7 @@ interface Box {
 }
 
 /** The drawing's coordinate box: the viewBox, else 0 0 width height. */
-function boxOf(attrs: Record<string, string>): Box {
+export function boxOf(attrs: Record<string, string>): Box {
   const vb = attrs.viewBox?.trim().split(/[\s,]+/).map(Number);
   if (vb && vb.length === 4 && vb.every(Number.isFinite) && vb[2] > 0 && vb[3] > 0) return { x: vb[0], y: vb[1], w: vb[2], h: vb[3] };
   const s = svgSize(attrs);
@@ -179,4 +179,35 @@ export function replaceColour(svg: string, from: string, to: string): string {
     const trail = /\s*$/.exec(value)?.[0] ?? "";
     return `${lead}${to}${trail}`;
   });
+}
+
+// ── Canvas ─────────────────────────────────────────────────────────────
+
+/**
+ * Set the root's viewBox to `box` (e.g. the drawing's bounds, to trim empty
+ * space). Width and height, when set, change with it so the drawing keeps
+ * its on-screen scale.
+ */
+export function setViewBox(svg: string, box: Box): string {
+  const attrs = rootAttributes(svg);
+  if (!attrs || box.w <= 0 || box.h <= 0) return svg;
+  const old = boxOf(attrs);
+  const size = svgSize(attrs);
+  const scale = old.w > 0 ? size.width / old.w : 1;
+  return svg.replace(ROOT_OPEN, (tag) => {
+    let t = setRootAttr(tag, "viewBox", `${fmt(box.x)} ${fmt(box.y)} ${fmt(box.w)} ${fmt(box.h)}`);
+    if (attrs.width !== undefined) t = setRootAttr(t, "width", fmt(box.w * scale));
+    if (attrs.height !== undefined) t = setRootAttr(t, "height", fmt(box.h * scale));
+    return t;
+  });
+}
+
+/** A box grown by `pad` on every side, then (optionally) to a centred square. */
+export function padBox(b: Box, pad: number, square: boolean): Box {
+  let out = { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 };
+  if (square && out.w !== out.h) {
+    const side = Math.max(out.w, out.h);
+    out = { x: out.x - (side - out.w) / 2, y: out.y - (side - out.h) / 2, w: side, h: side };
+  }
+  return out;
 }

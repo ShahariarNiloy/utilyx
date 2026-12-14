@@ -23,7 +23,8 @@ import {
 } from "../svg-viewer.lib";
 import { componentName, reactAttrName, styleObject, svgToReact, DEFAULT_REACT_OPTIONS } from "../svg-viewer.react";
 import { DEFAULT_OPTIMIZE, optimizeSvg } from "../svg-viewer.optimize";
-import { findColours, flipSvg, normalizeColour, removeSvgSize, replaceColour, rotateSvg, setSvgSize } from "../svg-viewer.edit";
+import { setTextContent, textContentOf, firstShape, insertElement, layersOf, shapeMarkup, deleteElement, duplicateElement, moveElement, nudgeElement, paintOf, setPaint, siblingsOf, startTag } from "../svg-viewer.element";
+import { padBox, setViewBox, findColours, flipSvg, normalizeColour, removeSvgSize, replaceColour, rotateSvg, setSvgSize } from "../svg-viewer.edit";
 
 let pass = 0;
 let fail = 0;
@@ -129,6 +130,61 @@ check("annotate: self-closing element range", src.slice(ann.ranges[2].from, ann.
 check("annotate: root spans the file", ann.ranges[0].from === 0 && ann.ranges[0].to === src.length);
 check("annotate: attribute with > inside quotes", annotateSvg('<svg><text title="a>b">x</text></svg>').ranges.length === 2);
 check("cursor finds the innermost element", elementAt(ann.ranges, src.indexOf("width")) === 2 && elementAt(ann.ranges, src.indexOf('fill="red"')) === 1);
+
+// ── One element ──
+const doc = '<svg viewBox="0 0 10 10">\n  <rect id="a" fill="red" width="1"/>\n  <circle id="b" style="fill: blue; stroke: #000" r="2"/>\n  <g id="c"><path id="d" d="M0 0"/></g>\n</svg>\n';
+const rs = annotateSvg(doc).ranges; // 0 svg, 1 rect, 2 circle, 3 g, 4 path
+check("start tag attributes", startTag(doc, rs[1])?.attrs.id === "a" && startTag(doc, rs[2])?.name === "circle");
+check("paint from style wins", paintOf(startTag(doc, rs[2])?.attrs ?? {}).fill === "blue" && paintOf(startTag(doc, rs[1])?.attrs ?? {}).fill === "red");
+const fillAttr = setPaint(doc, rs[1], "fill", "#00ff00").text;
+check("set fill attribute", fillAttr.includes('<rect id="a" fill="#00ff00" width="1"/>'), fillAttr);
+const fillStyle = setPaint(doc, rs[2], "fill", "#123456").text;
+check("set fill inside style", fillStyle.includes('style="fill: #123456; stroke: #000"'), fillStyle);
+const newAttr = setPaint(doc, rs[4], "stroke-width", "3").text;
+check("add a new attribute to a self-closing tag", newAttr.includes('<path id="d" d="M0 0" stroke-width="3"/>'), newAttr);
+const del = deleteElement(doc, rs[1]);
+check("delete removes the element and its line", !del.text.includes("<rect") && del.text.split("\n").length === doc.split("\n").length - 1 && del.at === null, del.text);
+const delInline = deleteElement(doc, rs[4]).text;
+check("delete inline keeps the parent", delInline.includes('<g id="c"></g>'), delInline);
+const dup = duplicateElement(doc, rs[1]);
+check("duplicate on its own line", (dup.text.match(/<rect id="a"/g) ?? []).length === 2 && dup.text.slice(dup.at ?? 0).startsWith('<rect id="a"'), dup.text);
+check("siblings share a parent", JSON.stringify(siblingsOf(rs, 2)) === "[1,2,3]" && JSON.stringify(siblingsOf(rs, 4)) === "[4]");
+const up = moveElement(doc, rs, 1, "up");
+check("move up swaps with the next sibling", up.text.indexOf('id="b"') < up.text.indexOf('id="a"') && up.text.slice(up.at ?? 0).startsWith('<rect id="a"'), up.text);
+const down = moveElement(doc, rs, 3, "down");
+check("move down swaps with the previous sibling", down.text.indexOf('id="c"') < down.text.indexOf('id="b"') && down.text.slice(down.at ?? 0).startsWith('<g id="c"'), down.text);
+check("no move past the ends", moveElement(doc, rs, 3, "up").text === doc && moveElement(doc, rs, 4, "down").text === doc);
+const n1 = nudgeElement(doc, rs[1], 1, 0).text;
+const r1 = annotateSvg(n1).ranges[1];
+const n2 = nudgeElement(n1, r1, 2, -3).text;
+check("nudge adds, then updates, one translate", n2.includes('transform="translate(3 -3)"') && (n2.match(/translate/g) ?? []).length === 1, n2);
+const g2 = nudgeElement('<svg><g transform="rotate(45)"/></svg>', annotateSvg('<svg><g transform="rotate(45)"/></svg>').ranges[1], 5, 5).text;
+check("nudge keeps an existing transform after it", g2.includes('transform="translate(5 5) rotate(45)"'), g2);
+
+// ── Editor: new shapes, layers ──
+const box = { x: 0, y: 0, w: 100, h: 100 };
+check("new rect in the middle", shapeMarkup("rect", box) === '<rect x="37.5" y="37.5" width="25" height="25" rx="3.125" fill="#e0a072"/>', shapeMarkup("rect", box));
+const ins = insertElement(doc, rs, 0, shapeMarkup("circle", box));
+check("insert as the root's last child, indented", ins.text.includes('</g>\n  <circle cx="50"') && ins.text.endsWith("\n</svg>\n") && ins.text.slice(ins.at ?? 0).startsWith("<circle"), ins.text);
+const insG = insertElement(doc, rs, 3, "<rect/>");
+check("insert into an inline group", insG.text.includes('<path id="d" d="M0 0"/><rect/></g>'), insG.text);
+check("no insert into a self-closing parent", insertElement(doc, rs, 1, "<x/>").at === null);
+const layers = layersOf(doc, rs);
+check("layers: names and depth", JSON.stringify(layers.map((l) => `${l.depth}${l.name}`)) === JSON.stringify(["0rect", "0circle", "0g", "1path"]), JSON.stringify(layers));
+const withDefs = '<svg><defs><linearGradient id="g"><stop/></linearGradient></defs><title>t</title><g><circle r="1"/></g></svg>';
+check("first shape skips defs, title and groups", firstShape(withDefs, annotateSvg(withDefs).ranges) === 6);
+
+// ── Text, canvas ──
+const tdoc = '<svg viewBox="0 0 100 50" width="200" height="100"><text x="1">Tom &amp; Jerry</text><text><tspan>a</tspan></text></svg>';
+const trs = annotateSvg(tdoc).ranges;
+check("text content reads entities", textContentOf(tdoc, trs[1])?.value === "Tom & Jerry" && textContentOf(tdoc, trs[1])?.editable === true);
+check("text with tspans isn't editable", textContentOf(tdoc, trs[2])?.editable === false);
+const tset = setTextContent(tdoc, trs[1], "A < B").text;
+check("set text escapes", tset.includes('<text x="1">A &lt; B</text>'), tset);
+check("set text leaves tspans alone", setTextContent(tdoc, trs[2], "x").text === tdoc);
+const vb = setViewBox(tdoc, { x: 10, y: 5, w: 50, h: 25 });
+check("viewBox trim keeps the scale", vb.includes('viewBox="10 5 50 25"') && vb.includes('width="100"') && vb.includes('height="50"'), vb);
+check("pad and square", JSON.stringify(padBox({ x: 10, y: 10, w: 20, h: 10 }, 2, true)) === JSON.stringify({ x: 8, y: 3, w: 24, h: 24 }));
 
 // ── Edits ──
 const sq = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><rect width="10" height="20"/></svg>';
