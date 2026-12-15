@@ -152,3 +152,33 @@ export const SAMPLE_CSV = [
   '3,"Grace Hopper, RADM",grace@example.com,,27,902',
   "",
 ].join("\n");
+
+/** What the page needs from a conversion: the JSON, its size, and a small preview (never the parsed records). */
+export interface CsvConversion {
+  output: string;
+  /** UTF-8 bytes of `output`. */
+  bytes: number;
+  columns: string[];
+  /** The first data rows, for the preview table. */
+  previewRows: string[][];
+  totalRows: number;
+  delimiter: Delimiter;
+}
+
+/**
+ * CSV → pretty JSON plus a preview, in one call, so it can run in a worker
+ * and send back only strings and a few rows: the parsed records of a 50 MB
+ * file are far too big to copy across.
+ */
+export function convertCsv(text: string, o: CsvToJsonOptions, previewRows = 4): CsvConversion {
+  const r = csvToJson(text, o);
+  const output = JSON.stringify(r.records, null, 2);
+  return {
+    output,
+    bytes: new TextEncoder().encode(output).length,
+    columns: r.columns,
+    previewRows: r.rows.slice(0, previewRows),
+    totalRows: r.rows.length,
+    delimiter: r.delimiter,
+  };
+}

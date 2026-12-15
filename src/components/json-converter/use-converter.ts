@@ -36,6 +36,8 @@ export interface ParseState {
    */
   lossy: LossyNumber[];
   error: { message: string; line?: number; col?: number } | null;
+  /** What an `offload` job sent back besides the result (a preview, say), once it has finished. */
+  meta?: unknown;
   /**
    * True for a large JSON input whose parse runs in the worker (with the
    * conversion), not on the main thread: `parsed` is then undefined, and
@@ -71,6 +73,15 @@ export interface UseConverterArgs {
     options: unknown;
   };
   /**
+   * For tools with their own parser (`parseInput`): parse and convert large
+   * inputs (above WORKER_THRESHOLD) off the main thread instead. Gets the
+   * text, resolves with the result and anything small the page needs
+   * (`meta`, e.g. preview rows), never the parsed value. Keep it stable
+   * (useCallback); a new identity re-runs the job, which is how option
+   * changes take effect.
+   */
+  offload?: (text: string) => Promise<OffloadOutcome>;
+  /**
    * Initial input value (e.g. a default sample). Bidirectional tools pass a
    * direction-dependent sample; when it changes (the direction resolved from
    * the URL after mount, or a swap with nothing to carry over) and the
@@ -91,6 +102,12 @@ export interface UseConverterArgs {
    */
   acceptHandoff?: boolean;
 }
+
+export type OffloadOutcome =
+  | { ok: true; result: ConversionResult; meta?: unknown }
+  | { ok: false; message: string }
+  /** A newer job replaced this one. */
+  | { superseded: true };
 
 export interface UseConverterState {
   input: string;
@@ -152,6 +169,7 @@ export function useConverter({
   convert,
   parseInput,
   worker,
+  offload,
   initialInput = "",
   postProcess,
   acceptHandoff = true,
@@ -203,13 +221,15 @@ export function useConverter({
   // on the main thread (plus the lossy-number scan) froze the page on every
   // edit. The worker sends back the output, imprecise numbers and any parse
   // error; nothing big crosses back.
-  const deferParse = !!worker && !parseInput && input.length >= WORKER_THRESHOLD;
-  const [deferred, setDeferred] = useState<{ input: string; lossy: LossyNumber[]; error: ParseState["error"] } | null>(null);
+  // Tools with their own parser can hand large inputs to `offload` (a worker) the same way.
+  const large = input.length >= WORKER_THRESHOLD;
+  const deferParse = large && ((!!worker && !parseInput) || (!!offload && /\S/.test(input)));
+  const [deferred, setDeferred] = useState<{ input: string; lossy: LossyNumber[]; error: ParseState["error"]; meta?: unknown } | null>(null);
 
   const parse = useMemo<ParseState>(() => {
     if (deferParse) {
       const done = deferred?.input === input;
-      return { parsed: undefined, empty: false, lossy: done ? deferred.lossy : [], error: done ? deferred.error : null, deferred: true };
+      return { parsed: undefined, empty: false, lossy: done ? deferred.lossy : [], error: done ? deferred.error : null, deferred: true, meta: done ? deferred.meta : undefined };
     }
     const trimmed = input.trim();
     if (!trimmed) return { parsed: null, empty: true, lossy: [], error: null };
@@ -236,14 +256,14 @@ export function useConverter({
   // ── Synchronous path (small inputs) ──────────────────────────────────────
   const syncResult = useMemo(() => {
     if (parse.error || parse.empty) return null;
-    if (worker && input.length >= WORKER_THRESHOLD) return null;
+    if ((worker || offload) && large) return null;
     try {
       return convert(parse.parsed);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       return { error: message } as const;
     }
-  }, [parse, convert, worker, input.length]);
+  }, [parse, convert, worker, offload, large]);
 
   // ── Worker path (large inputs) ───────────────────────────────────────────
   const [asyncResult, setAsyncResult] = useState<
@@ -303,6 +323,28 @@ export function useConverter({
     // tool, so identity is fine.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [input, runnable, workerOptionsKey]);
+
+  // ── Offload path (a tool's own parser, large inputs) ─────────────────────
+  useEffect(() => {
+    if (!offload || !deferParse) return;
+    const id = ++workerSeq.current;
+    // The job is the external system this effect synchronises with (see above).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsComputing(true);
+    setCarried(lastResult.current);
+    void offload(input).then((r) => {
+      if (id !== workerSeq.current || "superseded" in r) return;
+      if (r.ok) {
+        setAsyncResult(r.result);
+        setDeferred({ input, lossy: [], error: null, meta: r.meta });
+      } else {
+        const { line, col } = locateParseError(input, r.message, input, 0);
+        setAsyncResult(null);
+        setDeferred({ input, lossy: [], error: { message: r.message, line, col } });
+      }
+      setIsComputing(false);
+    });
+  }, [input, offload, deferParse]);
 
   // ── Pick the active result ───────────────────────────────────────────────
   // A worker result from an earlier (large, valid) input must not outlive it.

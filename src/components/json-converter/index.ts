@@ -3,7 +3,7 @@ export { ConverterInputPane } from "./converter-input-pane";
 export { ConverterOutputPane } from "./converter-output-pane";
 export { ToolbarField, Segmented, ToggleChip, MenuCheck, MenuChoice } from "./toolbar-controls";
 export { useConverter } from "./use-converter";
-export type { UseConverterArgs, UseConverterState, ParseState } from "./use-converter";
+export type { UseConverterArgs, UseConverterState, ParseState, OffloadOutcome } from "./use-converter";
 export { JSON_SAMPLES, getSampleById } from "./samples";
 export type { JsonSample } from "./samples";
 export {

@@ -4,15 +4,15 @@ import {
   buildCategoryView,
   categoryHref,
 } from "@/components/site/category/category-data";
-import { LIVE_CATEGORIES } from "@/lib/implemented-tools";
+import { DISTINCT_LIVE_TOOL_COUNT, LIVE_CATEGORIES, LIVE_CATEGORY_COUNT } from "@/lib/implemented-tools";
 import { Header } from "@/components/layout/header";
 import { HomeFooter } from "@/components/layout/home-footer";
 import { CategoriesIndex } from "@/components/site/category/categories-index";
 import { OG_HEIGHT, OG_WIDTH, ogPagePath } from "@/lib/og/url";
 import { SITE_NAME } from "@/lib/site";
 
-const description =
-  "Every utilyx tool, grouped by what it's for: JSON, text, encoding, images, code, design, time and IDs, security and SEO.";
+// From the live categories, so the list can't miss one (it used to leave out PDF and Network).
+const description = `All ${DISTINCT_LIVE_TOOL_COUNT} utilyx tools in ${LIVE_CATEGORY_COUNT} categories: ${LIVE_CATEGORIES.slice(0, -1).join(", ")} and ${LIVE_CATEGORIES.at(-1)}. No uploads.`;
 
 export const metadata: Metadata = {
   title: "Browse by category",

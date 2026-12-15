@@ -45,6 +45,7 @@ CLAUDE.md
 AGENTS.md
 /CLAUDE.md
 /AGENTS.md
+/GEMINI.md
 .agents
 /perf/.cache
 /perf/traces

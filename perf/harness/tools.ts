@@ -963,7 +963,8 @@ export const TOOLS: ToolConfig[] = [
       })),
       hard: [
         hard("mp-50", "50-megapixel image", 50_000_000, [blob("png-7072x7072", "big.png", () => g.png(7072, 7072, { noise: 0.05 }))]),
-        hard("files-100", "100 files at once (1 MP each)", 100_000_000, Array.from({ length: 100 }, (_, k) => blob(`png-1200x800-${k}`, `img-${k}.png`, () => g.png(1200, 800, { seed: 200 + k })))),
+        // Took 111 s at 4× CPU, past the 60 s default (it timed out at full speed), so it gets 300 s.
+        { ...hard("files-100", "100 files at once (1 MP each)", 100_000_000, Array.from({ length: 100 }, (_, k) => blob(`png-1200x800-${k}`, `img-${k}.png`, () => g.png(1200, 800, { seed: 200 + k })))), timeoutMs: 300_000 },
         hard("transparent", "Transparent PNG (4 MP)", 4_000_000, [blob("png-alpha-2000", "alpha.png", () => g.png(2000, 2000, { alpha: true }))]),
         // Phone-like JPEGs handed over from disk, as a file picker does.
         ...[10, 100].map((n): CaseDef => ({

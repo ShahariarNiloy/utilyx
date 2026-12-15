@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, type ClipboardEvent } from "react";
+import { useCallback, useEffect, useMemo, type ClipboardEvent } from "react";
 import { toast } from "sonner";
 import {
   booleanCodec,
@@ -11,7 +11,9 @@ import {
   ToggleChip,
   useConverter,
   useUrlState,
+  type OffloadOutcome,
 } from "@/components/json-converter";
+import { createTaskRunner } from "@/components/layout/tool-perf/task-runner";
 import { byteLength } from "@/components/tools/json-formatter/json-formatter.lib";
 import type { ConversionResult } from "@/components/tools/json-formatter/json-formatter.types";
 import { toCSV } from "@/components/tools/json-formatter/json-convert";
@@ -19,7 +21,10 @@ import { rowsFromSample } from "@/components/tools/json-to-csv/json-to-csv.lib";
 import type { Tool } from "@/lib/tools-registry";
 import { CsvToJsonContent, seoData } from "./content";
 import { sizeOverLimit } from "@/lib/size-over-limit";
-import { csvToJson, SAMPLE_CSV, type CsvToJsonResult } from "./csv-to-json.lib";
+import { csvToJson, SAMPLE_CSV, type CsvConversion, type CsvToJsonResult } from "./csv-to-json.lib";
+import type { CsvTask } from "./csv-to-json.worker";
+
+const createWorker = () => new Worker(new URL("./csv-to-json.worker.ts", import.meta.url));
 
 /** 50 MB, the JSON formatter's limit. 100 MB crashed the tab; 50 MB worked. */
 const MAX_CSV_CHARS = 50 * 1024 * 1024;
@@ -38,6 +43,12 @@ const DELIMS = [
 ] as const;
 
 const PREVIEW_ROWS = 4;
+
+/** The worker's preview (everything in a CsvConversion but the JSON). */
+type CsvPreview = Omit<CsvConversion, "output" | "bytes">;
+function isPreview(v: unknown): v is CsvPreview {
+  return v !== null && typeof v === "object" && "previewRows" in v && "columns" in v;
+}
 
 function isResult(v: unknown): v is CsvToJsonResult {
   return v !== null && typeof v === "object" && "records" in v && "columns" in v;
@@ -69,7 +80,22 @@ export function CsvToJson({ tool }: { tool: Tool }) {
     return { output, format: "schema", size: byteLength(output) };
   }, []);
 
-  const c = useConverter({ convert, parseInput, initialInput: SAMPLE_CSV, acceptHandoff: false });
+  // Large CSVs are parsed and converted in a worker: on the main thread a
+  // 50 MB file froze the page for 4.6 s. Only the JSON and a few preview rows come back.
+  const runner = useMemo(() => createTaskRunner<CsvTask, CsvConversion>(createWorker), []);
+  useEffect(() => () => runner.dispose(), [runner]);
+  const offload = useCallback(
+    async (text: string): Promise<OffloadOutcome> => {
+      const o = await runner.run({ text, options: { delimiter, header, inferTypes, nest }, previewRows: PREVIEW_ROWS });
+      if (o.status === "superseded") return { superseded: true };
+      if (o.status === "error") return { ok: false, message: o.error };
+      const { output, bytes, ...meta } = o.output;
+      return { ok: true, result: { output, format: "schema", size: bytes }, meta };
+    },
+    [runner, delimiter, header, inferTypes, nest],
+  );
+
+  const c = useConverter({ convert, parseInput, offload, initialInput: SAMPLE_CSV, acceptHandoff: false });
 
   // Inputs over MAX_CSV_CHARS are refused before they reach the editor or
   // the parser: 100 MB crashed the tab (cell strings + records + ~2.5× JSON).
@@ -89,18 +115,21 @@ export function CsvToJson({ tool }: { tool: Tool }) {
     refuseTooLarge(text.length);
   }, []);
 
+  // The table preview and the summary: from the parse (small input) or the worker's preview (large).
   const parsed = isResult(c.parse.parsed) ? c.parse.parsed : null;
-  const preview = useMemo(
+  const fromWorker = isPreview(c.parse.meta) ? c.parse.meta : null;
+  const view = useMemo(
     () =>
       parsed
-        ? { cols: parsed.columns, rows: parsed.rows.slice(0, PREVIEW_ROWS), totalRows: parsed.rows.length }
-        : null,
-    [parsed],
+        ? { columns: parsed.columns, rows: parsed.rows.slice(0, PREVIEW_ROWS), totalRows: parsed.rows.length, delimiter: parsed.delimiter }
+        : fromWorker && { columns: fromWorker.columns, rows: fromWorker.previewRows, totalRows: fromWorker.totalRows, delimiter: fromWorker.delimiter },
+    [parsed, fromWorker],
   );
+  const preview = view ? { cols: view.columns, rows: view.rows, totalRows: view.totalRows } : null;
 
   const detected =
-    parsed && delimiter === "auto"
-      ? `detected ${parsed.delimiter === "\t" ? "tab" : `“${parsed.delimiter}”`}`
+    view && delimiter === "auto"
+      ? `detected ${view.delimiter === "\t" ? "tab" : `“${view.delimiter}”`}`
       : undefined;
 
   return (
@@ -124,7 +153,7 @@ export function CsvToJson({ tool }: { tool: Tool }) {
         outputBytes={c.outputBytes}
         outputLang="json"
         outputLabel="JSON"
-        summary={parsed ? tableSummary(parsed.rows.length, parsed.columns.length) : ""}
+        summary={view ? tableSummary(view.totalRows, view.columns.length) : ""}
         statusVerb="Converted"
         statusNote={detected}
         preview={preview}
